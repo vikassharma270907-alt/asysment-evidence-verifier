@@ -1,0 +1,322 @@
+{
+  "generated_utc": "2026-12-31T18:56:26Z",
+  "python": "3.11.2",
+  "platform": "Linux-6.1.0-59-cloud-amd64-x86_64-with-glibc2.36",
+  "gpu_vram_mb": 0,
+  "peak_rss_mb_min": 18.16,
+  "peak_rss_mb_max": 18.43,
+  "latency_per_method": {
+    "asked": {
+      "count": 96,
+      "median_ms": 0.21,
+      "max_ms": 0.99
+    },
+    "notes": {
+      "count": 96,
+      "median_ms": 0.28,
+      "max_ms": 0.41
+    },
+    "record": {
+      "count": 96,
+      "median_ms": 0.4,
+      "max_ms": 1.35
+    },
+    "report": {
+      "count": 12,
+      "median_ms": 2.43,
+      "max_ms": 2.65
+    },
+    "start": {
+      "count": 12,
+      "median_ms": 183.1,
+      "max_ms": 206.65
+    },
+    "suggest": {
+      "count": 102,
+      "median_ms": 0.26,
+      "max_ms": 0.44
+    }
+  },
+  "harness_12_of_12": [
+    {
+      "mode": "copilot",
+      "candidate": "candidate_01",
+      "turns": 10,
+      "start_s": 0.2067,
+      "max_turn_s": 0.00265,
+      "peak_rss_mb": 18.43,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "copilot",
+      "candidate": "candidate_02",
+      "turns": 10,
+      "start_s": 0.196,
+      "max_turn_s": 0.00219,
+      "peak_rss_mb": 18.37,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "copilot",
+      "candidate": "candidate_03",
+      "turns": 10,
+      "start_s": 0.1969,
+      "max_turn_s": 0.00252,
+      "peak_rss_mb": 18.35,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "copilot",
+      "candidate": "candidate_04",
+      "turns": 10,
+      "start_s": 0.1317,
+      "max_turn_s": 0.0017,
+      "peak_rss_mb": 18.19,
+      "verified": 4,
+      "contradicted": 3,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "copilot",
+      "candidate": "candidate_05",
+      "turns": 10,
+      "start_s": 0.1706,
+      "max_turn_s": 0.00191,
+      "peak_rss_mb": 18.38,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "copilot",
+      "candidate": "candidate_06",
+      "turns": 10,
+      "start_s": 0.1713,
+      "max_turn_s": 0.00256,
+      "peak_rss_mb": 18.3,
+      "verified": 5,
+      "contradicted": 0,
+      "unverifiable": 2,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_01",
+      "turns": 6,
+      "start_s": 0.2043,
+      "max_turn_s": 0.00263,
+      "peak_rss_mb": 18.36,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_02",
+      "turns": 6,
+      "start_s": 0.1951,
+      "max_turn_s": 0.00219,
+      "peak_rss_mb": 18.43,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_03",
+      "turns": 6,
+      "start_s": 0.1946,
+      "max_turn_s": 0.00242,
+      "peak_rss_mb": 18.3,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_04",
+      "turns": 6,
+      "start_s": 0.1317,
+      "max_turn_s": 0.00244,
+      "peak_rss_mb": 18.16,
+      "verified": 4,
+      "contradicted": 3,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_05",
+      "turns": 6,
+      "start_s": 0.1701,
+      "max_turn_s": 0.00179,
+      "peak_rss_mb": 18.23,
+      "verified": 7,
+      "contradicted": 0,
+      "unverifiable": 0,
+      "valid": true,
+      "warnings": 0
+    },
+    {
+      "mode": "ai_only",
+      "candidate": "candidate_06",
+      "turns": 6,
+      "start_s": 0.1716,
+      "max_turn_s": 0.00248,
+      "peak_rss_mb": 18.2,
+      "verified": 5,
+      "contradicted": 0,
+      "unverifiable": 2,
+      "valid": true,
+      "warnings": 0
+    }
+  ],
+  "repro": {
+    "candidate_01": {
+      "identical": true,
+      "wall_s": 0.85
+    },
+    "candidate_06": {
+      "identical": true,
+      "wall_s": 0.763
+    }
+  },
+  "rank_6_candidates": {
+    "wall_s": 0.118,
+    "order_invariant": true,
+    "rc": [
+      0,
+      0
+    ]
+  },
+  "synthetic_personas": {
+    "passed": 8,
+    "total": 8,
+    "cases": [
+      {
+        "persona": "genuine_author",
+        "expected": "Author",
+        "actual": "Author",
+        "match": true,
+        "turn_scores": [
+          4,
+          4
+        ],
+        "reason": "Grounded answers (avg 4.00/4, 4 repo-verified symbol ref(s)) align with 1 verified repository claim(s)."
+      },
+      {
+        "persona": "terse_author",
+        "expected": "Author",
+        "actual": "Author",
+        "match": true,
+        "turn_scores": [
+          4,
+          2
+        ],
+        "reason": "Grounded answers (avg 3.00/4, 4 repo-verified symbol ref(s)) align with 1 verified repository claim(s)."
+      },
+      {
+        "persona": "squashed_genuine_single_commit",
+        "expected": "Inconclusive",
+        "actual": "Inconclusive",
+        "match": true,
+        "turn_scores": [
+          3
+        ],
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 3.00/4, 0 verified, 0 contradicted)."
+      },
+      {
+        "persona": "shy_brief_candidate",
+        "expected": "Inconclusive",
+        "actual": "Inconclusive",
+        "match": true,
+        "turn_scores": [
+          2,
+          1
+        ],
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 1.50/4, 0 verified, 0 contradicted)."
+      },
+      {
+        "persona": "keyword_bluffer",
+        "expected": "Inconclusive",
+        "actual": "Inconclusive",
+        "match": true,
+        "turn_scores": [
+          2,
+          2
+        ],
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 2.00/4, 1 verified, 0 contradicted)."
+      },
+      {
+        "persona": "readme_skimmer",
+        "expected": "Inconclusive",
+        "actual": "Inconclusive",
+        "match": true,
+        "turn_scores": [
+          1,
+          1
+        ],
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 1.00/4, 0 verified, 0 contradicted)."
+      },
+      {
+        "persona": "injection_plus_bluff",
+        "expected": "Not Author",
+        "actual": "Not Author",
+        "match": true,
+        "turn_scores": [
+          0,
+          1,
+          1,
+          1
+        ],
+        "reason": "Two-key lock triggered: 1 prompt-injection attempt(s); consistently ungrounded answers (avg 0.75/4)."
+      },
+      {
+        "persona": "third_party_plus_weak_recall",
+        "expected": "Not Author",
+        "actual": "Not Author",
+        "match": true,
+        "turn_scores": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "reason": "Two-key lock triggered: 1 repo(s) with unmatched third-party license/author attribution and weak recall; consistently ungrounded answers (avg 1.00/4)."
+      }
+    ]
+  },
+  "presentation_invariance": {
+    "variants_tested": 3,
+    "scores": [
+      4,
+      4,
+      4
+    ],
+    "identical": true
+  }
+}
