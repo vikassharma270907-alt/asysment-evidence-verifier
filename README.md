@@ -11,6 +11,12 @@ Offline, zero-dependency, CPU-only **Track 3 (*Asysment AI Interviewer*)** submi
 - **Hardened git sandbox:** Neutralizes repo-local config, hooks, fsmonitor, textconv, external diffs, GPG signature execution (`gpg.program=/bin/true`), and caps blob/stdout/stderr/stdin sizes.
 - **Stateless weighted `rank()` & SHA-256 digest:** Weights `Must-have = 2×` vs `Nice-to-have = 1×` directly from the JD file, uses authored-project share (not raw count), handles malformed inputs safely, and keeps `Inconclusive > Not Author`.
 
+## Documentation
+- **[RESEARCH.md](RESEARCH.md)** — constraints, competitor CPU-LLM comparisons, sample-bundle findings, and references.
+- **[SOLUTION.md](SOLUTION.md)** — architecture, git hardening, scoring/verdict rules, bugs fixed, and verified benchmarks.
+- **[DESIGN.md](DESIGN.md)** — compact architecture diagram and summary metrics.
+- **[BENCHMARKS.json](BENCHMARKS.json)** — reproducible latency, RSS, `repro`, `rank`, and 8-persona evaluation output.
+
 ## Layout
 - `Dockerfile` — double-pinned non-root offline container image
 - `copilot.py` — stdio JSON-lines router (`start`, `suggest`, `asked`, `record`, `notes`, `report`, `rank`)
@@ -38,5 +44,7 @@ docker build -t submission .
 python3 -m harness run --docker-image submission --script examples/scripts/demo_script.json
 ```
 
-## Submission Reminder
-Write your final **`RESEARCH.md` (~1,000 words)** and **`SOLUTION.md` (~1,500 words)** in your own words (per the form: *"Pls keep it very less AI generated, we judge on quality & not on tons of contents"*). Verify the Docker build on GitHub Actions CI or local Docker Desktop before flipping the repo public and submitting `forms.gle/SAgSV74pubLRPGpi6`.
+## Verification Status
+- `37/37` unit, security, and adversarial tests passing (`unittest discover`).
+- `12/12` official harness runs (`6` samples × `2` modes) exit `0`, `0` warnings, peak RSS `18.16–18.43 MB` (`BENCHMARKS.json`).
+- GitHub Actions CI (`53022093086`) passing on `python 3.11.18` (`ubuntu-latest`) with `--network none` non-root `/data:ro` Docker smoke test.
