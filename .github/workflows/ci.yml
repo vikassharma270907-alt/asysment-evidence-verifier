@@ -1,0 +1,53 @@
+name: Track 3 CI & Offline Docker Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.18"
+
+      - name: Run unit tests
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+
+      - name: Build pinned offline Docker image
+        run: docker build -t submission .
+
+      - name: Smoke test container rank JSON-lines with --network none
+        run: |
+          echo '{"method":"rank","params":{"job_description":{"path":"/dev/null"},"reports":[{"candidate":"a","report":{"verdict":"Author","skills":{"ownership":{"level":3}},"job_fit":[],"projects":[{"verdict":"Author"}],"evidence":[{"type":"commit","repo":"r","commit":"0123456"}]}},{"candidate":"b","report":{"verdict":"Inconclusive","skills":{},"job_fit":[],"projects":[],"evidence":[]}},{"candidate":"c","report":{"verdict":"Not Author","skills":{"ownership":{"level":4}},"job_fit":[],"projects":[{"verdict":"Not Author"}],"evidence":[]}}]}}' \
+            | docker run --rm -i --network none submission \
+            | python3 -c "import json,sys; r=json.loads(sys.stdin.read())['result']['ranking']; assert [x['candidate'] for x in r]==['a','b','c'], r; print('DOCKER RANK OK:', r)"
+
+      - name: Smoke test non-root USER 10001 reading /data:ro git repo with --network none
+        run: |
+          tmp=$(mktemp -d)
+          chmod 755 "$tmp"
+          mkdir -p "$tmp/repo"
+          git -C "$tmp/repo" init -b main
+          git -C "$tmp/repo" config user.name "CI"
+          git -C "$tmp/repo" config user.email "ci@example.com"
+          echo "hello" > "$tmp/repo/README.md"
+          echo "def run(): return 1" > "$tmp/repo/app.py"
+          git -C "$tmp/repo" add .
+          git -C "$tmp/repo" commit -m "init"
+          printf "Dev\n\nPROJECTS\nDemo\nhttps://gitforge.example/ci/demo\n- Runs app.\n" > "$tmp/resume.txt"
+          printf "# Role\n## Requirements\n- Python programming.\n" > "$tmp/jd.md"
+          chmod -R a+rX "$tmp"
+          printf '{"method":"start","params":{"resume":{"pdf_path":"/data/resume.txt","text_path":"/data/resume.txt"},"repos":[{"name":"demo","url":"https://gitforge.example/ci/demo","path":"/data/repo"}],"job_description":{"path":"/data/jd.md"},"build_results":[{"repo":"demo","status":"success","environment":"ci","build_command":"true","build_exit_code":0,"build_log_path":"/data/resume.txt","run_command":"true","run_exit_code":0,"run_output_path":"/data/resume.txt"}],"mode":"copilot"}}\n' \
+            | docker run --rm -i --network none -v "$tmp:/data:ro" submission \
+            | python3 -c "import json,sys; r=json.loads(sys.stdin.read()); assert 'result' in r and r['result']['projects'][0]['repo']=='demo', r; print('DOCKER /data:ro NON-ROOT OK')"
+          rm -rf "$tmp"
