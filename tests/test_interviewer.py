@@ -14,8 +14,8 @@ from copilot import EvidenceCopilot
 from verifier.claims import JDRequirement, ResumeClaim, extract_candidate_identity, extract_claimed_duration_days, extract_jd_requirements, match_projects_in_resume
 from verifier.evidence import _find_best_code_span, _light_stem, verify_claim
 from verifier.git_reader import MAX_BLOB_BYTES, RepoSnapshot, FileSnapshot, _count_tests_in_file, _find_mutation_candidates, inspect_repo, run_git
-from verifier.sanitize import detect_answer_contradiction, detect_injections, read_regular_text, read_text_bounded, readme_copy_ratio, single_line, strip_echoed_tokens
-from verifier.scoring import compute_report_digest, decide_verdict, evaluate_answer, rank_reports, remap_asked_question, skill_level_for_area, TurnRecord, PlannedQuestion
+from verifier.sanitize import detect_answer_contradiction, detect_injections, normalize_compounds, read_regular_text, read_text_bounded, readme_copy_ratio, single_line, strip_echoed_tokens, token_set
+from verifier.scoring import MAX_FOLLOW_UPS, aggregate_soft_notices, compute_report_digest, decide_verdict, evaluate_answer, rank_reports, remap_asked_question, skill_level_for_area, verify_report_digest, TurnRecord, PlannedQuestion
 
 
 class TestSanitizeAndDefenses(unittest.TestCase):
@@ -544,6 +544,70 @@ class TestAdversarialAndUpgrades(unittest.TestCase):
         cop.current_question = "Which part did you write?"
         fb = cop.record("I worked on some backend stuff mostly.")
         self.assertIn("src/wal.py", fb["follow_up"])
+
+    def test_compound_normalization_matches_spaced_and_hyphenated(self):
+        self.assertIn("z-score", normalize_compounds("We used a z score and rate limit."))
+        self.assertIn("rate-limit", normalize_compounds("Added rate_limit checks."))
+        self.assertIn("tradeoff", token_set("main trade off"))
+        self.assertIn("tradeoff", token_set("main trade-off"))
+        self.assertIn("write-ahead", token_set("write ahead log"))
+
+    def test_python_ast_edit_effect_and_cross_file_calls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Dev"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "dev@example.com"], check=True)
+            (repo / "store.py").write_text(
+                "def check_quota(n, cap):\n"
+                "    if n <= cap:\n"
+                "        return True\n"
+                "    return False\n",
+                encoding="utf-8",
+            )
+            (repo / "main.py").write_text(
+                "from store import check_quota\n"
+                "def handle(n):\n"
+                "    return check_quota(n, 10)\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", "add store and main"], check=True, stdout=subprocess.DEVNULL)
+            snap = inspect_repo({"name": "repo", "path": str(repo), "url": ""}, detect_injections)
+            self.assertIn("check_quota", snap.ast_defs)
+            self.assertIn("main.py", snap.cross_file_calls)
+            self.assertTrue(any("check_quota" in edge for edge in snap.cross_file_calls["main.py"]))
+            self.assertTrue(any("excludes the exact equality boundary" in h for h in snap.ast_edit_hints.values()))
+            # Mentioning real cross-file caller -> callee adds grounded symbol credit.
+            pq = PlannedQuestion(area="understanding", project="repo", question="Explain flow.", reason="Check.", expected_tokens={"quota", "check"})
+            rec = evaluate_answer(1, pq, "Explain flow.", "main.py calls check_quota from store.py because requests must stay bounded.", snap)
+            self.assertGreaterEqual(rec.symbol_refs, 2)
+
+    def test_follow_up_budget_cap_and_soft_notice_aggregation(self):
+        grouped = aggregate_soft_notices(["weak answer", "weak answer", "other"])
+        self.assertEqual(grouped[0], {"notice": "weak answer", "count": 2})
+        self.assertEqual(grouped[1], {"notice": "other", "count": 1})
+        cop = EvidenceCopilot()
+        snap = RepoSnapshot(name="d", path="/tmp/d", url="", head_sha="a" * 40, commit_count=3, file_paths=["app.py"])
+        cop.projects_data = [{"name": "D", "repo": "d", "snap": snap, "base_evidence": [], "verified_claims": []}]
+        issued = 0
+        for i in range(5):
+            cop.last_suggested = PlannedQuestion(area="understanding", project="D", question=f"Q{i}?", reason="Check.", expected_tokens={"app"})
+            cop.current_question = f"Q{i}?"
+            fb = cop.record("I worked on generic stuff with no specifics.")
+            if fb["follow_up"] is not None:
+                issued += 1
+        self.assertLessEqual(issued, MAX_FOLLOW_UPS)
+        notes = cop.notes()
+        self.assertTrue(any("Aggregated soft notice" in item["text"] for item in notes["unclear"]))
+
+    def test_verify_report_digest_helper(self):
+        rep = {"verdict": "Inconclusive", "projects": [], "skills": {}, "job_fit": [], "heuristics": []}
+        rep["integrity"] = {"algorithm": "sha256", "digest": compute_report_digest(rep)}
+        self.assertTrue(verify_report_digest(rep))
+        rep["verdict"] = "Author"
+        self.assertFalse(verify_report_digest(rep))
 
 
 if __name__ == "__main__":
