@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .claims import ResumeClaim
 from .git_reader import FileSnapshot, RepoSnapshot
-from .sanitize import has_text, read_text_bounded, token_set
+from .sanitize import has_text, normalize_compounds, read_text_bounded, token_set
 
 MAX_BUILD_LOG_BYTES = 262_144  # 256 KiB bounded head+tail read for build logs
 
@@ -69,14 +69,19 @@ def _light_stem(token: str) -> str:
     t = (token or "").lower().strip()
     if len(t) < 5:
         return t
+    # Strip trailing plural 's' first so 'transactions' and 'transaction' align cleanly.
+    if t.endswith("ies") and len(t) >= 6:
+        t = t[:-3] + "y"
+    elif t.endswith("es") and len(t) >= 6 and t[-3] in ("s", "x", "z", "h"):
+        t = t[:-2]
+    elif t.endswith("s") and not t.endswith("ss") and len(t) >= 6:
+        t = t[:-1]
     for suffix, min_stem in (
         ("ation", 4), ("ition", 4), ("ement", 4), ("ment", 4),
         ("izer", 4), ("ize", 4), ("ise", 4), ("ing", 4),
-        ("ers", 4), ("ion", 4), ("ies", 3), ("ed", 4), ("es", 4), ("s", 4),
+        ("ers", 4), ("ion", 4), ("ed", 4), ("es", 4),
     ):
         if t.endswith(suffix) and len(t) - len(suffix) >= min_stem:
-            if suffix == "ies":
-                return t[:-3] + "y"
             return t[:-len(suffix)]
     return t
 
@@ -101,6 +106,10 @@ def _find_best_code_span(
     best: Optional[Tuple[int, int, str, int, int]] = None  # (score, non_readme_bonus, path, s, e)
     expanded = set(keywords)
     for kw in keywords:
+        if "-" in kw:
+            expanded.add(kw.replace("-", " "))
+            expanded.add(kw.replace("-", "_"))
+            expanded.add(kw.replace("-", ""))
         stem = _light_stem(kw)
         if len(stem) >= 4:
             expanded.add(stem)
@@ -113,12 +122,13 @@ def _find_best_code_span(
             continue
         is_readme = (path == snap.readme_path)
         lower_lines = [ln.lower() for ln in fsnap.lines]
+        comp_lines = [normalize_compounds(ln) for ln in fsnap.lines]
         hit_lines: List[int] = []
         matched_kws = set()
-        for idx, low_ln in enumerate(lower_lines, 1):
+        for idx, (low_ln, comp_ln) in enumerate(zip(lower_lines, comp_lines), 1):
             line_hits = 0
             for kw in expanded:
-                if len(kw) >= 2 and kw in low_ln:
+                if len(kw) >= 2 and (kw in low_ln or kw in comp_ln):
                     matched_kws.add(kw)
                     line_hits += 1
             if line_hits > 0:

@@ -39,6 +39,61 @@ NEGATION_WORDS = frozenset({
 
 WORD_RE = re.compile(r"[A-Za-z0-9_+#.-]{2,}")
 WS_RE = re.compile(r"[ \t\r\n]+")
+
+# Compound technical terms normalized across hyphen/space/underscore spellings.
+COMPOUND_CANONICAL: Tuple[Tuple[str, str], ...] = (
+    ("z score", "z-score"),
+    ("rate limit", "rate-limit"),
+    ("append only", "append-only"),
+    ("write ahead", "write-ahead"),
+    ("off by one", "off-by-one"),
+    ("trade off", "tradeoff"),
+    ("trade-off", "tradeoff"),
+    ("multi author", "multi-author"),
+    ("multi file", "multi-file"),
+    ("non root", "non-root"),
+    ("zero width", "zero-width"),
+    ("prompt injection", "prompt-injection"),
+    ("end to end", "end-to-end"),
+    ("single line", "single-line"),
+    ("co authored", "co-authored"),
+    ("open addressing", "open-addressing"),
+    ("foreign key", "foreign-key"),
+    ("primary key", "primary-key"),
+    ("command line", "command-line"),
+    ("build step", "build-step"),
+    ("unit test", "unit-test"),
+    ("ci cd", "ci/cd"),
+    ("ci/cd", "ci/cd"),
+    ("next js", "next.js"),
+    ("node js", "node.js"),
+    ("rust wasm", "rust-wasm"),
+    ("second chance", "second-chance"),
+    ("fixed timestep", "fixed-timestep"),
+    ("time step", "timestep"),
+    ("back off", "backoff"),
+    ("roll back", "rollback"),
+    ("hash table", "hashtable"),
+    ("linked list", "linked-list"),
+    ("binary search", "binary-search"),
+    ("dry run", "dry-run"),
+    ("two key", "two-key"),
+)
+
+
+def normalize_compounds(text: str) -> str:
+    """Fold hyphen/underscore/space spelling variants of common technical compounds.
+
+    Strictly for matching/tokenization — never mutate verbatim quoted evidence.
+    """
+    if not text:
+        return ""
+    norm = re.sub(r"[-_]+", " ", strip_invisible(text).lower())
+    norm = WS_RE.sub(" ", norm).strip()
+    for spaced, canon in COMPOUND_CANONICAL:
+        if spaced in norm:
+            norm = re.sub(r"\b" + re.escape(spaced) + r"\b", canon, norm)
+    return norm
 # Strip zero-width, soft-hyphen, bidi control/isolate, ALM, and Mongolian vowel separator chars.
 INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c\u00ad\ufeff\u180e]")
 
@@ -155,7 +210,14 @@ def tokenize(text: str, drop_stopwords: bool = True) -> List[str]:
 
 
 def token_set(text: str) -> Set[str]:
-    return set(tokenize(text, drop_stopwords=True))
+    base = set(tokenize(text, drop_stopwords=True))
+    comp = normalize_compounds(text)
+    if comp:
+        for tok in tokenize(comp, drop_stopwords=True):
+            base.add(tok)
+            if "-" in tok:
+                base.add(tok.replace("-", ""))
+    return base
 
 
 def first_words_quote(text: str, count: int = 10) -> Tuple[int, str]:
@@ -255,7 +317,7 @@ def detect_answer_contradiction(
             "image", "images", "test", "tests",
         ):
             continue
-        if src_low and re.search(r"\b" + re.escape(term) + r"(?:s|[0-9]{1,2})?\b", src_low):
+        if src_low and re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?:s|[0-9]{1,2}|_[a-z0-9_]+)?(?![a-z0-9])", src_low):
             hits.append(term)
     if hits:
         return f"Negated repo-verified concept(s): {', '.join(hits[:3])}"
