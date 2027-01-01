@@ -46,7 +46,39 @@ CONCEPT_ALIASES: Dict[str, Tuple[str, ...]] = {
     "regression": ("diff", "expected", "saved", "compare", "golden"),
     "stdlib": ("http.server", "sqlite3", "argparse", "unittest", "json", "csv", "re"),
     "access": ("access", "status", "latency", "p95", "percentile", "log"),
+    "cache": ("cache", "cached", "memo", "memoize", "ttl", "evict", "lru"),
+    "retry": ("retry", "backoff", "exponential", "attempt", "max_retries"),
+    "concurrency": ("thread", "threading", "async", "await", "mutex", "lock", "semaphore", "worker", "pool", "goroutine", "channel"),
+    "auth": ("auth", "oauth", "session", "token", "login", "password", "hash", "hmac", "bcrypt", "scrypt", "argon2"),
+    "validation": ("validate", "validator", "schema", "sanitize", "parse", "check"),
+    "serialization": ("json", "yaml", "toml", "protobuf", "msgpack", "serialize", "marshal", "encode", "decode"),
+    "stream": ("stream", "websocket", "sse", "chunk", "pipe", "generator", "yield"),
+    "rate-limit": ("ratelimit", "rate_limit", "throttle", "bucket", "window", "quota"),
+    "index": ("index", "btree", "inverted", "lookup", "binary_search", "bisect"),
+    "migration": ("migrate", "migration", "alter table", "schema_version", "upgrade"),
+    "logging": ("logger", "logging", "trace", "span", "metric", "telemetry", "stderr"),
+    "compression": ("compress", "gzip", "zlib", "deflate", "lz4", "rle"),
+    "parser": ("parse", "parser", "lexer", "tokenize", "ast", "grammar", "regex"),
+    "graph": ("graph", "bfs", "dfs", "dijkstra", "toposort", "adjacency", "edge", "node"),
+    "cli": ("cli", "argparse", "flag", "command", "subcommand", "argv", "getopt"),
 }
+
+
+def _light_stem(token: str) -> str:
+    """Minimal pure-stdlib suffix stemmer so inflected claims match code tokens."""
+    t = (token or "").lower().strip()
+    if len(t) < 5:
+        return t
+    for suffix, min_stem in (
+        ("ation", 4), ("ition", 4), ("ement", 4), ("ment", 4),
+        ("izer", 4), ("ize", 4), ("ise", 4), ("ing", 4),
+        ("ers", 4), ("ion", 4), ("ies", 3), ("ed", 4), ("es", 4), ("s", 4),
+    ):
+        if t.endswith(suffix) and len(t) - len(suffix) >= min_stem:
+            if suffix == "ies":
+                return t[:-3] + "y"
+            return t[:-len(suffix)]
+    return t
 
 
 @dataclass
@@ -69,8 +101,11 @@ def _find_best_code_span(
     best: Optional[Tuple[int, int, str, int, int]] = None  # (score, non_readme_bonus, path, s, e)
     expanded = set(keywords)
     for kw in keywords:
+        stem = _light_stem(kw)
+        if len(stem) >= 4:
+            expanded.add(stem)
         for group_key, aliases in CONCEPT_ALIASES.items():
-            if kw in group_key or group_key in kw or kw in aliases:
+            if kw in group_key or group_key in kw or kw in aliases or (len(stem) >= 4 and stem in group_key):
                 expanded.update(aliases)
 
     for path, fsnap in snap.files.items():
@@ -301,12 +336,17 @@ def verify_claim(
                 evidence=ev,
                 reason=f"Detected {detected_n} test definitions/checks on main (claimed {claimed_n}).",
             )
+        dyn_hint = (
+            " Dynamic/parameterized test constructs (e.g. subTest, parametrize, it.each, t.Run, TEST_P) were detected."
+            if getattr(snap, "dynamic_tests_detected", False)
+            else " (may use parameterized or custom runner tests)."
+        )
         return VerifiedClaim(
             claim=text,
             raw_quote=claim.raw_quote,
             status="unverifiable",
             evidence=ev,
-            reason=f"Static scan found {detected_n} test definitions vs {claimed_n} claimed (may use parameterized or custom runner tests).",
+            reason=f"Static scan found {detected_n} test definitions vs {claimed_n} claimed.{dyn_hint}",
         )
 
     # 4. Bug-fix claims ("Found and fixed a ...").

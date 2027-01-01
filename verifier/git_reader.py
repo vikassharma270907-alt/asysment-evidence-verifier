@@ -139,6 +139,7 @@ class CommitInfo:
     files_changed: int = 0
     insertions: int = 0
     deletions: int = 0
+    co_authors: List[Tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -168,6 +169,8 @@ class RepoSnapshot:
     readme_text: str = ""
     test_file_paths: List[str] = field(default_factory=list)
     test_count_detected: int = 0
+    dynamic_tests_detected: bool = False
+    co_author_commit_count: int = 0
     languages: List[str] = field(default_factory=list)
     injection_hits: List[str] = field(default_factory=list)
     injection_locations: List[Tuple[str, int, str]] = field(default_factory=list)
@@ -209,14 +212,24 @@ def _detect_languages(paths: List[str]) -> List[str]:
 
 TEST_DEF_PATTERNS = (
     re.compile(r"^\s*def\s+test_[A-Za-z0-9_]+\s*\(", re.M),
-    re.compile(r"^\s*(?:async\s+)?(?:it|test)\s*\(\s*['\"`]", re.M),
-    re.compile(r"^\s*TEST(?:_F)?\s*\(", re.M),
+    re.compile(r"^\s*(?:async\s+)?(?:it|test)(?:\.each\s*\([^)]*\))?\s*\(\s*['\"`]", re.M),
+    re.compile(r"^\s*TEST(?:_F|_P)?\s*\(", re.M),
+    re.compile(r"^\s*@ParameterizedTest\b", re.M),
     re.compile(r"^\s*(?:private\s+|public\s+)?(?:static\s+)?void\s+test[A-Z_][A-Za-z0-9_]*\s*\(", re.M),
     re.compile(r"^\s*func\s+Test[A-Z][A-Za-z0-9_]*\s*\(", re.M),
-    re.compile(r"^\s*#\[test\]", re.M),
+    re.compile(r"\bt\.Run\s*\(", re.M),
+    re.compile(r"^\s*#\[(?:tokio::)?test\]", re.M),
+    re.compile(r"^\s*SECTION\s*\(\s*['\"]", re.M),
     re.compile(r"^\s*(?:run|check|case|verify)\s*\(\s*['\"]", re.M),
     re.compile(r"\bassert(?:Equal|Equals|True|False|Raises|Throws|In|Is|Eq)?\s*\(", re.M),
 )
+
+DYNAMIC_TEST_RE = re.compile(
+    r"(?:\bsubTest\s*\(|@pytest\.mark\.parametrize\b|@ParameterizedTest\b|\b(?:it|test|describe)\.each\b|\bTEST_P\s*\(|\bt\.Run\s*\(|\bforEach\s*\()",
+    re.M,
+)
+
+CO_AUTHOR_RE = re.compile(r"^co-authored-by:\s*([^<\r\n]{1,80}?)(?:\s*<([^>\r\n]{1,120})>)?\s*$", re.I | re.M)
 
 
 def _is_test_path(path: str) -> bool:
@@ -297,13 +310,13 @@ def _read_commits(repo_path: str) -> Tuple[int, List[CommitInfo], float, Dict[st
             "--no-textconv",
             "--no-ext-diff",
             "--numstat",
-            "--pretty=format:%H%x00%an%x00%ae%x00%at%x00%s%x00",
+            "--pretty=format:%H%x00%an%x00%ae%x00%at%x00%s%x00%b%x00",
             "main",
         )
     except (RuntimeError, TimeoutError, ValueError):
         return 0, [], 0.0, {}, 0.0, {}
 
-    # Parse NUL-delimited commit records so control chars (\x1e/\x1f/\n) inside subjects cannot forge commits.
+    # Parse NUL-delimited commit records so control chars (\x1e/\x1f/\n) inside subjects/bodies cannot forge commits.
     commits: List[CommitInfo] = []
     author_counts: Dict[str, int] = {}
     file_churn: Dict[str, int] = {}
@@ -316,7 +329,7 @@ def _read_commits(repo_path: str) -> Tuple[int, List[CommitInfo], float, Dict[st
     expect_header = True
     while i < n:
         tok = tokens[i]
-        if expect_header and i + 4 < n:
+        if expect_header and i + 5 < n:
             sha = tok.decode("ascii", "ignore").strip()
             ts_s = tokens[i + 3].decode("ascii", "ignore").strip()
             if HEX40_RE.match(sha) and ts_s.isdigit():
@@ -325,17 +338,27 @@ def _read_commits(repo_path: str) -> Tuple[int, List[CommitInfo], float, Dict[st
                 aname = tokens[i + 1].decode("utf-8", "replace").replace("\x1e", " ").replace("\x1f", " ").strip()
                 aemail = tokens[i + 2].decode("utf-8", "replace").replace("\x1e", " ").replace("\x1f", " ").strip().lower()
                 subj = tokens[i + 4].decode("utf-8", "replace").replace("\x1e", " ").replace("\x1f", " ").strip()
+                body = tokens[i + 5].decode("utf-8", "replace").replace("\x1e", " ").replace("\x1f", " ")
+                co_authors: List[Tuple[str, str]] = []
+                for cm in CO_AUTHOR_RE.finditer(body[:8192]):
+                    cname = cm.group(1).strip()
+                    cemail = (cm.group(2) or "").strip().lower()
+                    if cname or cemail:
+                        co_authors.append((cname, cemail))
+                        if len(co_authors) >= 10:
+                            break
                 pending = CommitInfo(
                     sha=sha,
                     author_name=aname,
                     author_email=aemail,
                     timestamp=int(ts_s),
                     subject=subj,
+                    co_authors=co_authors,
                 )
                 commits.append(pending)
                 key = f"{aname} <{aemail}>".strip() if (aname or aemail) else "unknown"
                 author_counts[key] = author_counts.get(key, 0) + 1
-                i += 5
+                i += 6
                 expect_header = False
                 continue
         if tok == b"":
@@ -370,7 +393,7 @@ def _read_commits(repo_path: str) -> Tuple[int, List[CommitInfo], float, Dict[st
 COPYRIGHT_RE = re.compile(r"copyright\s+(?:\(c\)\s*)?(?:\d{4}(?:\s*[-,]\s*\d{4})?\s+)?([A-Z][A-Za-z.' -]{2,45})", re.I)
 PKG_AUTHOR_RE = re.compile(r'"author"\s*:\s*"([^"<>]{3,60})', re.I)
 MUTATION_LINE_RE = re.compile(
-    r"^\s*(?:if|elif|while|for|return)\b.*?(<=|>=|==|!=|\band\b|\bor\b)",
+    r"^\s*(?:if|elif|else\s+if|while|for|return|match)\b.*?(===|!==|<=|>=|==|!=|&&|\|\||\band\b|\bor\b)",
 )
 IDENT_TOKEN_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]{3,}\b")
 
@@ -400,7 +423,11 @@ def _extract_attributions(path: str, lines: List[str]) -> List[Tuple[str, int, s
 
 def _find_mutation_candidates(path: str, lines: List[str]) -> List[Tuple[str, int, str, str, str]]:
     """Find clean single-line boundary/logic operators suitable for counterfactual probes."""
-    flips = {"<=": "<", ">=": ">", "==": "!=", "!=": "==", "and": "or", "or": "and"}
+    flips = {
+        "<=": "<", ">=": ">", "==": "!=", "!=": "==",
+        "===": "!==", "!==": "===", "&&": "||", "||": "&&",
+        "and": "or", "or": "and",
+    }
     if _is_test_path(path) or path.lower().endswith((".md", ".txt", ".json", ".csv", ".css", ".html", ".yml", ".yaml", ".toml")):
         return []
     out: List[Tuple[str, int, str, str, str]] = []
@@ -489,7 +516,15 @@ def inspect_repo(
     except (RuntimeError, TimeoutError):
         head_sha = "0" * 40
     commit_count, commits, top_share, author_counts, span_days, file_churn = _read_commits(repo_path)
-    authors = sorted({c.author_email or c.author_name for c in commits if c.author_email or c.author_name})
+    author_set = {c.author_email or c.author_name for c in commits if c.author_email or c.author_name}
+    co_author_commit_count = 0
+    for c in commits:
+        if c.co_authors:
+            co_author_commit_count += 1
+            for cname, cemail in c.co_authors:
+                if cemail or cname:
+                    author_set.add(cemail or cname)
+    authors = sorted(author_set)
     file_entries = _list_regular_files_with_sizes(repo_path)
     file_paths = [p for p, _ in file_entries]
     file_sizes = {p: s for p, s in file_entries}
@@ -513,6 +548,7 @@ def inspect_repo(
         top_commit_share=top_share,
         file_paths=file_paths,
         file_churn=file_churn,
+        co_author_commit_count=co_author_commit_count,
         languages=_detect_languages(file_paths),
     )
 
@@ -573,6 +609,8 @@ def inspect_repo(
             snap.readme_text = text
         if _is_test_path(p):
             snap.test_file_paths.append(p)
+            if DYNAMIC_TEST_RE.search(text):
+                snap.dynamic_tests_detected = True
         snap.test_count_detected += _count_tests_in_file(p, text)
 
         if p != snap.readme_path:

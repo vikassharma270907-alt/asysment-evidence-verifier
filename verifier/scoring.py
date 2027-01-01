@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from .claims import JDRequirement
-from .evidence import VerifiedClaim
+from .evidence import VerifiedClaim, _light_stem
 from .git_reader import RepoSnapshot, get_commit_diff_hint
 from .sanitize import (
     STOPWORDS,
@@ -447,7 +447,11 @@ def evaluate_answer(
         "timeout", "bug", "repro", "debug", "refactor", "invariant",
     }
     expected = question_meta.expected_tokens if question_meta else set()
-    grounded = len(ans_toks & expected)
+    ans_stems = {_light_stem(t) for t in ans_toks if len(t) >= 5}
+    exp_stems = {_light_stem(t) for t in expected if len(t) >= 5}
+    direct_hits = ans_toks & expected
+    stem_hits = ans_stems & exp_stems
+    grounded = len(direct_hits | {t for t in ans_toks if _light_stem(t) in stem_hits})
     reasoning_hits = len(ans_toks & reasoning_toks)
     # Count only symbol/path cues verified against the repo snapshot when available.
     symbol_refs = _count_verified_symbol_refs(clean_answer, project_snap)
