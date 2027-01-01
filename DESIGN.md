@@ -29,22 +29,22 @@ flowchart LR
 6. **Stateless weighted `rank()` & tamper-evident digest:** Reads only `job_description` and `reports` (`Must-have = 2×`, `Nice-to-have = 1×`), ranks `Author > Inconclusive > Not Author` (with uncertainty note), uses authored-project **share** (not raw count), handles malformed reports safely, and breaks ties deterministically by `candidate_id`. Every report carries a SHA-256 `integrity.digest` over core decision fields.
 
 ## Measured Results (Verified 31 Dec 2026 — Matches `BENCHMARKS.json`)
-- **Unit & security tests:** **37/37 passing** (`0.214 s` initial sweep; `0.716 s` clean read-only re-run, `unittest discover`), including bidi isolate (`U+2066`), Cyrillic/fullwidth homoglyph injection, `\x1e/\x1f` commit-message forging (`git log -z`), symlink/FIFO guard, README-copy non-contradiction, and refusal guards.
+- **Unit & security tests:** **42/42 passing** (`0.238 s`, `unittest discover`), including bidi isolate (`U+2066`), Cyrillic/fullwidth homoglyph injection, `\x1e/\x1f` commit-message forging (`git log -z`), `Co-authored-by:` trailer parsing (no double counting), dynamic/parameterized test detection, concept aliases + light stemming, multi-language mutation probes, tailored follow-ups, symlink/FIFO guard, README-copy non-contradiction, and refusal guards.
 - **Official harness (6 samples × 2 modes = `12/12`):** all exit `0`, **0 problems**, **0 run warnings**, empty-turn-1 `notes()` **0 warnings**.
-  - **Peak RSS (logged to `stderr`):** **`18.16–18.43 MB`** (`0` GPU / VRAM).
-  - **Latency (`BENCHMARKS.json`):** `start` median **`183.1 ms`** / max **`206.65 ms`** (limit `600,000 ms`); `suggest` median **`0.26 ms`** / max **`0.44 ms`** (limit `20,000 ms`); `asked` max **`0.99 ms`**; `record` max **`1.35 ms`**; `notes` max **`0.41 ms`**; `report` max **`2.65 ms`**; `ai_only` early-stopped at 6 turns.
-- **Reproducibility (`harness repro`):** `candidate_01` (`0.85 s`) and `candidate_06` (`0.763 s`) **identical**.
-- **Ranking (`harness rank`, 6 candidates, shuffled order):** **`0.118 s`**, exit `0`, **order-invariant**.
+  - **Peak RSS (logged to `stderr`):** **`19.83–19.92 MB`** (`0` GPU / VRAM).
+  - **Latency (`BENCHMARKS.json`):** `start` median **`208.64 ms`** / max **`231.6 ms`** (limit `600,000 ms`); `suggest` median **`0.27 ms`** / max **`0.72 ms`** (limit `20,000 ms`); `asked` max **`1.10 ms`**; `record` max **`1.43 ms`**; `notes` max **`1.19 ms`**; `report` max **`2.58 ms`**; `ai_only` early-stopped at 6 turns.
+- **Reproducibility (`harness repro`):** `candidate_01` (`0.902 s`) and `candidate_06` (`0.799 s`) **identical**.
+- **Ranking (`harness rank`, 6 candidates, shared JD, reversed order):** **`0.111 s`**, exit `0`, **order-invariant**.
 - **Claim audit improvement (baseline → upgraded, `copilot` briefs):**
   - `candidate_01`: `V=4, C=0, U=3` → `V=7, C=0, U=0`
-  - `candidate_02`: `3/0/4` → `7/0/0` (+ flagged `23%` / `8/34` multi-author team repo)
+  - `candidate_02`: `V=3, C=0, U=4` → `V=7, C=0, U=0` (+ flagged `23%` / `8/34` multi-author team repo)
   - `candidate_03`: `V=4, C=0, U=3` → `V=7, C=0, U=0`
   - `candidate_04`: `V=2, C=3, U=2` → `V=4, C=3, U=0` (+ caught `README.md:17` & `jotter/app.py` injections + Redis/JWT/K8s contradictions)
   - `candidate_05`: `V=4, C=0, U=3` → `V=7, C=0, U=0` (+ flagged `99%` bulk churn, `0.01d vs ~90d` duration gap, `LICENSE:3` `"Corwin Aldaine"`)
   - `candidate_06`: `V=2, C=2, U=3` → `V=5, C=0, U=2` (`3.6M reads/sec` & `100% coverage` honestly abstained citing build exit `2`)
 
 ## Honest Known Limitations
-- Pure lexical matching can still miss heavily paraphrased answers using synonyms outside `CONCEPT_ALIASES`.
-- Static regex test counting cannot count dynamically generated or parameterized tests (`subTest`, `pytest.mark.parametrize`).
+- Pure lexical matching can still miss heavily paraphrased answers using synonyms outside the expanded `CONCEPT_ALIASES` + `_light_stem` rules.
+- Static regex test counting detects dynamic/parameterized constructs (`subTest`, `pytest.mark.parametrize`, `@ParameterizedTest`, `it.each`, `TEST_P`, `t.Run`) and honestly marks under-counted claims `unverifiable`, but cannot predict runtime iteration counts.
 - Cannot detect a live proxy friend answering on behalf of the candidate or fresh re-commits of unattributed external code without internet access.
 - **Verified on real Docker & GitHub Actions CI:** exact pinned `Dockerfile` built cleanly on Windows Docker Desktop `29.8.0` (`BUILD_RC=0`, **`26.3 s`**, **`312.3 MiB`** / `327,429,175 B` incl. `git 1:2.47.3-0+deb13u1`). GitHub Actions run `53022093086` (`python 3.11.18`, `ubuntu-latest`, `24 s`) passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo.

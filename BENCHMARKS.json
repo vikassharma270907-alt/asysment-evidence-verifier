@@ -1,40 +1,40 @@
 {
-  "generated_utc": "2026-12-31T18:56:26Z",
+  "generated_utc": "2026-12-31T19:28:38Z",
   "python": "3.11.2",
   "platform": "Linux-6.1.0-59-cloud-amd64-x86_64-with-glibc2.36",
   "gpu_vram_mb": 0,
-  "peak_rss_mb_min": 18.16,
-  "peak_rss_mb_max": 18.43,
+  "peak_rss_mb_min": 19.83,
+  "peak_rss_mb_max": 19.92,
   "latency_per_method": {
     "asked": {
       "count": 96,
-      "median_ms": 0.21,
-      "max_ms": 0.99
+      "median_ms": 0.22,
+      "max_ms": 1.1
     },
     "notes": {
       "count": 96,
       "median_ms": 0.28,
-      "max_ms": 0.41
+      "max_ms": 1.19
     },
     "record": {
       "count": 96,
-      "median_ms": 0.4,
-      "max_ms": 1.35
+      "median_ms": 0.81,
+      "max_ms": 1.43
     },
     "report": {
       "count": 12,
       "median_ms": 2.43,
-      "max_ms": 2.65
+      "max_ms": 2.58
     },
     "start": {
       "count": 12,
-      "median_ms": 183.1,
-      "max_ms": 206.65
+      "median_ms": 208.64,
+      "max_ms": 231.6
     },
     "suggest": {
       "count": 102,
-      "median_ms": 0.26,
-      "max_ms": 0.44
+      "median_ms": 0.27,
+      "max_ms": 0.72
     }
   },
   "harness_12_of_12": [
@@ -42,9 +42,9 @@
       "mode": "copilot",
       "candidate": "candidate_01",
       "turns": 10,
-      "start_s": 0.2067,
-      "max_turn_s": 0.00265,
-      "peak_rss_mb": 18.43,
+      "start_s": 0.2316,
+      "max_turn_s": 0.00258,
+      "peak_rss_mb": 19.92,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -55,9 +55,9 @@
       "mode": "copilot",
       "candidate": "candidate_02",
       "turns": 10,
-      "start_s": 0.196,
+      "start_s": 0.2184,
       "max_turn_s": 0.00219,
-      "peak_rss_mb": 18.37,
+      "peak_rss_mb": 19.88,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -68,9 +68,9 @@
       "mode": "copilot",
       "candidate": "candidate_03",
       "turns": 10,
-      "start_s": 0.1969,
-      "max_turn_s": 0.00252,
-      "peak_rss_mb": 18.35,
+      "start_s": 0.2114,
+      "max_turn_s": 0.00249,
+      "peak_rss_mb": 19.86,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -81,9 +81,9 @@
       "mode": "copilot",
       "candidate": "candidate_04",
       "turns": 10,
-      "start_s": 0.1317,
-      "max_turn_s": 0.0017,
-      "peak_rss_mb": 18.19,
+      "start_s": 0.1394,
+      "max_turn_s": 0.00177,
+      "peak_rss_mb": 19.92,
       "verified": 4,
       "contradicted": 3,
       "unverifiable": 0,
@@ -94,9 +94,9 @@
       "mode": "copilot",
       "candidate": "candidate_05",
       "turns": 10,
-      "start_s": 0.1706,
-      "max_turn_s": 0.00191,
-      "peak_rss_mb": 18.38,
+      "start_s": 0.1762,
+      "max_turn_s": 0.00179,
+      "peak_rss_mb": 19.87,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -107,9 +107,9 @@
       "mode": "copilot",
       "candidate": "candidate_06",
       "turns": 10,
-      "start_s": 0.1713,
-      "max_turn_s": 0.00256,
-      "peak_rss_mb": 18.3,
+      "start_s": 0.1834,
+      "max_turn_s": 0.00245,
+      "peak_rss_mb": 19.91,
       "verified": 5,
       "contradicted": 0,
       "unverifiable": 2,
@@ -120,9 +120,9 @@
       "mode": "ai_only",
       "candidate": "candidate_01",
       "turns": 6,
-      "start_s": 0.2043,
-      "max_turn_s": 0.00263,
-      "peak_rss_mb": 18.36,
+      "start_s": 0.2152,
+      "max_turn_s": 0.00254,
+      "peak_rss_mb": 19.86,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -133,9 +133,9 @@
       "mode": "ai_only",
       "candidate": "candidate_02",
       "turns": 6,
-      "start_s": 0.1951,
-      "max_turn_s": 0.00219,
-      "peak_rss_mb": 18.43,
+      "start_s": 0.2059,
+      "max_turn_s": 0.00215,
+      "peak_rss_mb": 19.83,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -146,9 +146,9 @@
       "mode": "ai_only",
       "candidate": "candidate_03",
       "turns": 6,
-      "start_s": 0.1946,
-      "max_turn_s": 0.00242,
-      "peak_rss_mb": 18.3,
+      "start_s": 0.2185,
+      "max_turn_s": 0.00234,
+      "peak_rss_mb": 19.86,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -159,9 +159,9 @@
       "mode": "ai_only",
       "candidate": "candidate_04",
       "turns": 6,
-      "start_s": 0.1317,
-      "max_turn_s": 0.00244,
-      "peak_rss_mb": 18.16,
+      "start_s": 0.2268,
+      "max_turn_s": 0.00242,
+      "peak_rss_mb": 19.92,
       "verified": 4,
       "contradicted": 3,
       "unverifiable": 0,
@@ -172,9 +172,9 @@
       "mode": "ai_only",
       "candidate": "candidate_05",
       "turns": 6,
-      "start_s": 0.1701,
-      "max_turn_s": 0.00179,
-      "peak_rss_mb": 18.23,
+      "start_s": 0.1963,
+      "max_turn_s": 0.00259,
+      "peak_rss_mb": 19.92,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -185,9 +185,9 @@
       "mode": "ai_only",
       "candidate": "candidate_06",
       "turns": 6,
-      "start_s": 0.1716,
-      "max_turn_s": 0.00248,
-      "peak_rss_mb": 18.2,
+      "start_s": 0.1878,
+      "max_turn_s": 0.00247,
+      "peak_rss_mb": 19.89,
       "verified": 5,
       "contradicted": 0,
       "unverifiable": 2,
@@ -198,19 +198,27 @@
   "repro": {
     "candidate_01": {
       "identical": true,
-      "wall_s": 0.85
+      "wall_s": 0.902
     },
     "candidate_06": {
       "identical": true,
-      "wall_s": 0.763
+      "wall_s": 0.799
     }
   },
   "rank_6_candidates": {
-    "wall_s": 0.118,
+    "wall_s": 0.111,
     "order_invariant": true,
     "rc": [
       0,
       0
+    ],
+    "order": [
+      "candidate_01",
+      "candidate_03",
+      "candidate_05",
+      "candidate_06",
+      "candidate_02",
+      "candidate_04"
     ]
   },
   "synthetic_personas": {
@@ -226,7 +234,7 @@
           4,
           4
         ],
-        "reason": "Grounded answers (avg 4.00/4, 4 repo-verified symbol ref(s)) align with 1 verified repository claim(s)."
+        "reason": "Grounded answers (avg 4.00/4, 5 repo-verified symbol ref(s)) align with 1 verified repository claim(s)."
       },
       {
         "persona": "terse_author",
@@ -245,9 +253,9 @@
         "actual": "Inconclusive",
         "match": true,
         "turn_scores": [
-          3
+          2
         ],
-        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 3.00/4, 0 verified, 0 contradicted)."
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 2.00/4, 0 verified, 0 contradicted)."
       },
       {
         "persona": "shy_brief_candidate",
@@ -255,10 +263,10 @@
         "actual": "Inconclusive",
         "match": true,
         "turn_scores": [
-          2,
+          1,
           1
         ],
-        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 1.50/4, 0 verified, 0 contradicted)."
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 1.00/4, 1 verified, 0 contradicted)."
       },
       {
         "persona": "keyword_bluffer",
@@ -277,10 +285,10 @@
         "actual": "Inconclusive",
         "match": true,
         "turn_scores": [
-          1,
-          1
+          2,
+          2
         ],
-        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 1.00/4, 0 verified, 0 contradicted)."
+        "reason": "Evidence is mixed or insufficient for a confident authorship lock (avg 2.00/4, 1 verified, 0 contradicted)."
       },
       {
         "persona": "injection_plus_bluff",

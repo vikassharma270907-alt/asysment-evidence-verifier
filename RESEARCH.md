@@ -26,7 +26,7 @@ Before choosing a Python 3.11 stdlib-only checker, I checked published self-repo
 
 Stdlib-only baselines reported faster startup and small memory use (`sanjaysaini383/Asysment_AI`: `0.42-1.24 s` start, `23.3-25.8 MB` RSS; `BugSlayer009/Probe-AI`: `13.87 s` start, `0.151 s` max `record()`, `23.35 MB` RSS).
 
-Tradeoff: no free-form phrasing, in return for exact file/line/commit citations, low-millisecond turns (`record` max `1.35 ms`, `report` max `2.65 ms`, `start` max `206.65 ms`), repeatable runs, and stronger prompt-injection handling.
+Tradeoff: no free-form phrasing, in return for exact file/line/commit citations, low-millisecond turns (`record` max `1.43 ms`, `report` max `2.58 ms`, `start` max `231.6 ms`), repeatable runs, and stronger prompt-injection handling.
 
 ## 3. What the six sample bundles showed
 

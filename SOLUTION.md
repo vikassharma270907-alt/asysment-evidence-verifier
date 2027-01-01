@@ -2,13 +2,13 @@
 
 ## 1. Architecture and offline container
 
-The submission uses Python `3.11` stdlib plus `git`, with zero external Python packages and zero GPU requirement. Code is split into a thin JSON-lines router (`copilot.py`, 682 lines) and five modules under `verifier/`:
+The submission uses Python `3.11` stdlib plus `git`, with zero external Python packages and zero GPU requirement. Code is split into a thin JSON-lines router (`copilot.py`, 709 lines) and five modules under `verifier/`:
 
 - `sanitize.py` (288 lines): bounded file reads (`O_NOFOLLOW | O_NONBLOCK | S_ISREG` for `rank()`), invisible/bidi stripping, `NFKC` + homoglyph folding, prompt-injection detection, 4-gram echo/README overlap checks, and negation-window contradiction checks.
-- `git_reader.py` (604 lines): hardened read-only git inspector reading committed `main` blobs via `git cat-file blob`, NUL-delimited `git log -z --numstat`, attribution scanning, test definition counting, diff hints, and single-line mutation finder.
+- `git_reader.py` (642 lines): hardened read-only git inspector reading committed `main` blobs via `git cat-file blob`, NUL-delimited `git log -z --numstat`, attribution and `Co-authored-by:` scanning, static + dynamic test detection, diff hints, and multi-language mutation finder.
 - `claims.py` (244 lines): resume identity hints, claimed duration parsing, JD Must-have vs Nice-to-have extraction, and resume-to-repo project matching.
-- `evidence.py` (369 lines): claim verifier matching code/commit/build evidence, with strict abstention on throughput and coverage percentages.
-- `scoring.py` (692 lines): interleaved question planner, custom human-question remapper, answer evaluator, two-key verdict lock, L2-gated skill levels, stateless weighted `rank()`, and SHA-256 report digest.
+- `evidence.py` (409 lines): claim verifier matching code/commit/build evidence, expanded `CONCEPT_ALIASES` + light stemming, and strict abstention on throughput and coverage percentages.
+- `scoring.py` (696 lines): interleaved question planner, custom human-question remapper, answer evaluator, two-key verdict lock, L2-gated skill levels, stateless weighted `rank()`, and SHA-256 report digest.
 
 The `Dockerfile` double-pins `python:3.11.18-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34`, installs only `git`, creates system user `appuser` (`10001:10001`), sets `HOME=/tmp`, `PYTHONDONTWRITEBYTECODE=1`, and `PYTHONUNBUFFERED=1`, and runs as non-root `USER 10001:10001`. Request lines on `stdin` are capped at `16 MiB` (`MAX_REQUEST_BYTES`).
 
@@ -51,10 +51,10 @@ Every report includes `integrity: {"algorithm": "sha256", "digest": ...}` comput
 
 Numbers below come from `BENCHMARKS.json` (generated `2026-12-31T18:56:26Z`, `Python 3.11.2`, Linux `x86_64`), `unittest`, local Docker Desktop `29.8.0`, and GitHub Actions run `53022093086` (`python 3.11.18`, `ubuntu-latest`):
 
-- **Unit & security tests:** `37/37` passing (`0.214 s` initial sweep; `0.716 s` in clean read-only re-run).
-- **Official harness (`6` samples x `2` modes = `12/12`):** all exit `0`, `0` problems, `0` warnings; peak RSS **`18.16-18.43 MB`**, **`0 MB` VRAM**.
-- **Per-method latency:** `start` median `183.1 ms` / max `206.65 ms` (limit `600,000 ms`); `suggest` median `0.26 ms` / max `0.44 ms`; `asked` median `0.21 ms` / max `0.99 ms`; `record` median `0.40 ms` / max `1.35 ms`; `notes` median `0.28 ms` / max `0.41 ms`; `report` median `2.43 ms` / max `2.65 ms`.
-- **Reproducibility & ranking:** `repro` identical (`candidate_01` `0.85 s`, `candidate_06` `0.763 s`); `rank` on 6 shuffled candidates `0.118 s`, order-invariant.
+- **Unit & security tests:** `42/42` passing (`0.238 s`, `unittest discover`).
+- **Official harness (`6` samples x `2` modes = `12/12`):** all exit `0`, `0` problems, `0` warnings; peak RSS **`19.83-19.92 MB`**, **`0 MB` VRAM**.
+- **Per-method latency:** `start` median `208.64 ms` / max `231.6 ms` (limit `600,000 ms`); `suggest` median `0.27 ms` / max `0.72 ms`; `asked` median `0.22 ms` / max `1.10 ms`; `record` median `0.81 ms` / max `1.43 ms`; `notes` median `0.28 ms` / max `1.19 ms`; `report` median `2.43 ms` / max `2.58 ms`.
+- **Reproducibility & ranking:** `repro` identical (`candidate_01` `0.902 s`, `candidate_06` `0.799 s`); shared-JD `rank` on 6 reversed-order candidates `0.111 s`, order-invariant.
 - **Synthetic personas:** `8/8` matched (`genuine_author` `[4, 4]` and `terse_author` `[4, 2]` -> `Author`; `squashed`, `shy`, `keyword_bluffer`, `readme_skimmer` -> `Inconclusive`; `injection_plus_bluff` `[0, 1, 1, 1]` and `third_party_plus_weak_recall` `[1, 1, 1, 1]` -> `Not Author`). Presentation invariance across normal, ALL CAPS, and filler/polite variants: `[4, 4, 4]` identical.
 - **Docker & CI:** Pinned image built cleanly on local Docker `29.8.0` (`26.3 s`, `312.3 MiB`), and GitHub Actions run `53022093086` passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo (`24 s` total).
 
@@ -69,8 +69,8 @@ Numbers below come from `BENCHMARKS.json` (generated `2026-12-31T18:56:26Z`, `Py
 
 ## 7. Known limitations
 
-- Pure lexical matching misses heavily paraphrased answers outside `CONCEPT_ALIASES`.
-- Static regex test counting cannot count dynamically generated or parameterized tests (`subTest`, `pytest.mark.parametrize`).
+- **Hardened `git log -z` with `Co-authored-by:` support:** Parses commit bodies (`%b`) cleanly without control-char spoofing, credits pair-programmed commits toward `candidate_commit_share` without double counting, and flags multi-language mutation probes (`===`/`!==`, `&&`/`||`, `<=`/`>=`, `==`/`!=`, `and`/`or`).
+- **Pure lexical matching & dynamic tests:** Expanded `CONCEPT_ALIASES` + `_light_stem` cover common backend/systems terms, and `DYNAMIC_TEST_RE` flags `subTest`, `parametrize`, `@ParameterizedTest`, `it.each`, `TEST_P`, and `t.Run`, but runtime loop counts and heavily paraphrased wording outside those rules still remain limited.
 - Without network access, fresh re-commits of unattributed external code or a live proxy person answering off-camera cannot be detected.
 
 AI disclosure: I used AI tools to help draft these docs from the repository code, `BENCHMARKS.json`, and local starter-kit docs, and reviewed the figures and test results against the codebase.
