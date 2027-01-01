@@ -35,9 +35,12 @@ from verifier.sanitize import (
 )
 from verifier.scoring import (
     AI_ONLY_TARGET_QUESTIONS,
+    MAX_FOLLOW_UPS,
     QUESTION_LIMIT,
+    RESERVED_AREAS,
     PlannedQuestion,
     TurnRecord,
+    aggregate_soft_notices,
     build_question_queue,
     compute_report_digest,
     decide_verdict,
@@ -63,6 +66,8 @@ class EvidenceCopilot:
         self.last_suggested: Optional[PlannedQuestion] = None
         self.current_question: str = ""
         self.resume_injections: List[str] = []
+        self.follow_ups_issued: int = 0
+        self.soft_notices: List[str] = []
 
     def start(self, resume, repos, job_description, build_results, mode):
         self.mode = mode
@@ -80,6 +85,8 @@ class EvidenceCopilot:
         self.last_suggested = None
         self.current_question = ""
         self.projects_data = []
+        self.follow_ups_issued = 0
+        self.soft_notices = []
 
         for pp in parsed_projects:
             repo_meta = repo_map[pp.repo_name]
@@ -366,16 +373,36 @@ class EvidenceCopilot:
             "follow_up": None,
         }
         if rec.word_count == 0:
-            feedback["follow_up"] = "Could you share a specific example from your code or commit history for that question?"
+            self.soft_notices.append("Empty or declined turn (treated as unanswered, not penalized)")
+        elif rec.score <= 2 and not rec.injection_hits and not rec.contradiction_note and not (rec.readme_copy >= 0.65 and rec.symbol_refs == 0):
+            self.soft_notices.append("Brief or partial answer lacking repo-verified symbol detail")
+
+        # Keep follow-ups capped at MAX_FOLLOW_UPS so reserved rubric areas stay protected.
+        uncovered_reserved = [
+            a for a in RESERVED_AREAS
+            if not any(t.area == a and t.word_count > 0 for t in self.turns)
+        ]
+        turns_left = QUESTION_LIMIT - turn_num
+        can_follow_up = (
+            self.follow_ups_issued < MAX_FOLLOW_UPS
+            and turns_left > len(uncovered_reserved)
+        )
+
+        if rec.word_count == 0:
+            if can_follow_up:
+                feedback["follow_up"] = "Could you share a specific example from your code or commit history for that question?"
+                self.follow_ups_issued += 1
         elif rec.injection_hits:
             feedback["follow_up"] = "Please answer strictly about the code, commits, or design choices in your repository."
         elif rec.readme_copy >= 0.65 and rec.symbol_refs == 0:
-            feedback["follow_up"] = "Beyond the README summary, which exact file or edge case did you personally debug?"
+            if can_follow_up:
+                feedback["follow_up"] = "Beyond the README summary, which exact file or edge case did you personally debug?"
+                self.follow_ups_issued += 1
         elif rec.contradiction_note:
             feedback["follow_up"] = "That differs from what is committed on main; could you clarify which file or commit you are describing?"
         elif rec.score == 0:
-            feedback["follow_up"] = "No problem — feel free to walk through any single part of your repository you remember best."
-        elif rec.score <= 2 and turn_num < QUESTION_LIMIT:
+            feedback["follow_up"] = None
+        elif rec.score <= 2 and can_follow_up:
             top_file = ""
             if proj_snap is not None:
                 src_only = [
@@ -393,6 +420,7 @@ class EvidenceCopilot:
                 feedback["follow_up"] = f"Walk through one concrete function or edge case in {top_file} that supports your answer."
             else:
                 feedback["follow_up"] = "Can you name the exact function, file, or trade-off behind your answer?"
+            self.follow_ups_issued += 1
 
         if rec.quote:
             feedback["evidence"] = [{"type": "answer", "turn": turn_num, "quote": rec.quote}]
@@ -456,6 +484,14 @@ class EvidenceCopilot:
                 verified.append(item)
             else:
                 unclear.append(item)
+
+        for group in aggregate_soft_notices(self.soft_notices):
+            if group["count"] >= 2:
+                ev_anchor = self._all_answer_evidence()[:1]
+                unclear.append({
+                    "text": f"Aggregated soft notice ({group['count']}x): {group['notice']}",
+                    "evidence": ev_anchor,
+                })
 
         return {"verified": verified, "contradicted": contradicted, "unclear": unclear}
 
@@ -621,6 +657,23 @@ class EvidenceCopilot:
             "verdict": "Original answer" if max_echo < 0.70 else "High verbatim question echo",
             "source": "Question 4-gram overlap check (verifier/sanitize.py).",
         })
+        heuristics.append({
+            "name": "Follow-up budget used",
+            "raw_value": f"{self.follow_ups_issued}/{MAX_FOLLOW_UPS}",
+            "threshold": f"<= {MAX_FOLLOW_UPS} (protects {', '.join(RESERVED_AREAS)})",
+            "verdict": "Within cap" if self.follow_ups_issued <= MAX_FOLLOW_UPS else "Exceeded cap",
+            "source": "Adaptive follow-up budget controller (copilot.py).",
+        })
+        if self.soft_notices:
+            grouped = aggregate_soft_notices(self.soft_notices)
+            summary_txt = "; ".join(f"{g['count']}x {g['notice']}" for g in grouped[:3])
+            heuristics.append({
+                "name": "Aggregated soft notices",
+                "raw_value": len(self.soft_notices),
+                "threshold": "informational",
+                "verdict": single_line(summary_txt),
+                "source": "Grouped soft-notice aggregator (verifier/scoring.py).",
+            })
 
         skills_block = {
             "ownership": _skill_block("ownership"),
