@@ -26,6 +26,8 @@ from .sanitize import (
 
 QUESTION_LIMIT = 10
 AI_ONLY_TARGET_QUESTIONS = 6
+MAX_FOLLOW_UPS = 2
+RESERVED_AREAS = ("ownership", "design_reasoning", "job_fit")
 
 
 @dataclass
@@ -189,15 +191,22 @@ def build_question_queue(
             ))
         if snap.mutation_probes:
             mpath, mline, mtext, mop, mflip = snap.mutation_probes[0]
+            ast_hint = snap.ast_edit_hints.get((mpath, mline), "")
+            reason_txt = (
+                f"AST edit-effect probe: {ast_hint}"
+                if ast_hint
+                else "Counterfactual mutation probe: tests deep line-level reasoning without trusting README text."
+            )
+            extra_exp = token_set(ast_hint) if ast_hint else set()
             history_and_mutation.append(PlannedQuestion(
                 area="design_reasoning",
                 project=pd["name"],
                 question=single_line(
                     f"In {mpath} line {mline} you have `{mtext[:65]}`. What concrete bug or behavior change happens if `{mop}` is flipped to `{mflip}`?"
                 ),
-                reason=single_line("Counterfactual mutation probe: tests deep line-level reasoning without trusting README text."),
+                reason=single_line(reason_txt),
                 evidence=[{"type": "code", "repo": snap.name, "path": mpath, "start_line": mline, "end_line": mline}],
-                expected_tokens=token_set(f"{mpath} {mtext} edge boundary off-by-one wrong fail break loop crash"),
+                expected_tokens=token_set(f"{mpath} {mtext} edge boundary off-by-one wrong fail break loop crash") | extra_exp,
             ))
 
     # 4. Design reasoning & trade-offs per project.
@@ -339,6 +348,8 @@ def _count_verified_symbol_refs(answer: str, project_snap: Optional[RepoSnapshot
         if "." in base:
             valid_paths.add(base.rsplit(".", 1)[0])
     source_symbols = project_snap.source_symbols
+    cross_calls = getattr(project_snap, "cross_file_calls", {}) or {}
+    ast_defs = getattr(project_snap, "ast_defs", {}) or {}
     source_blob = "\n".join(
         fs.text.lower()
         for p, fs in project_snap.files.items()
@@ -349,15 +360,26 @@ def _count_verified_symbol_refs(answer: str, project_snap: Optional[RepoSnapshot
         ref_clean = ref.strip(".,:;()[]{}'\"`")
         if not ref_clean:
             continue
-        if ref_clean in valid_paths or ref_clean in source_symbols:
+        if ref_clean in valid_paths or ref_clean in source_symbols or ref_clean in ast_defs:
             matched += 1
             continue
         parts = [pt for pt in re.split(r"[./:_]+", ref_clean) if len(pt) >= 3]
-        if any(pt in valid_paths or pt in source_symbols for pt in parts):
+        if any(pt in valid_paths or pt in source_symbols or pt in ast_defs for pt in parts):
             matched += 1
             continue
         if len(ref_clean) >= 4 and ref_clean in source_blob:
             matched += 1
+    # Bonus grounded reference when candidate names a real cross-file caller -> callee pair.
+    if cross_calls:
+        ans_low = answer.lower()
+        for caller_path, edges in cross_calls.items():
+            caller_base = caller_path.lower().rsplit("/", 1)[-1]
+            if caller_base in ans_low or caller_path.lower() in ans_low:
+                for edge in edges:
+                    callee_name = edge.split(" ", 1)[0].lower()
+                    if callee_name in ans_low:
+                        matched += 1
+                        break
     return matched
 
 
@@ -694,3 +716,31 @@ def compute_report_digest(report_payload: Dict) -> str:
     }
     canon = json.dumps(core, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
     return hashlib.sha256(canon).hexdigest()
+
+
+def verify_report_digest(report_payload: Dict) -> bool:
+    """Verify the SHA-256 integrity block of a generated report payload."""
+    if not isinstance(report_payload, dict):
+        return False
+    integ = report_payload.get("integrity")
+    if not isinstance(integ, dict) or integ.get("algorithm") != "sha256":
+        return False
+    expected = integ.get("digest")
+    if not isinstance(expected, str) or len(expected) != 64:
+        return False
+    return compute_report_digest(report_payload) == expected
+
+
+def aggregate_soft_notices(notices: List[str]) -> List[Dict]:
+    """Collapse repeated soft warning strings into grouped counts so turns stay fair."""
+    counts: Dict[str, int] = {}
+    order: List[str] = []
+    for raw in notices:
+        key = single_line(raw)
+        if not key:
+            continue
+        if key not in counts:
+            counts[key] = 0
+            order.append(key)
+        counts[key] += 1
+    return [{"notice": k, "count": counts[k]} for k in order]
