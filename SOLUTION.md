@@ -47,16 +47,19 @@ Every report includes `integrity: {"algorithm": "sha256", "digest": ...}` comput
 3. **Unicode bidi isolates and homoglyphs bypassed injection checks:** `U+2066` and Cyrillic lookalikes evaded raw regex matching. Fixed with full `Cf` stripping, `NFKC`, and `_CONFUSABLE_MAP`.
 4. **Fake commit-message delimiters and `.gitignore` diff hints:** Switching `_read_commits()` to `git log -z` closed `\x1e/\x1f` subject spoofing, and skipping dotfiles/docs in `get_commit_diff_hint()` stopped probes from citing `.gitignore` instead of source files.
 
+5. **Snake_case negation boundary miss & plural-before-`-ion` stemming (caught by new 32-case eval suite):** `\blru\b` missed `lru_evict` because `_` is a regex word character, and `_light_stem("transactions")` stopped at `"transaction"` instead of matching `_light_stem("transaction") == "transact"`. Fixed both in `verifier/sanitize.py` and `verifier/evidence.py`, bringing the eval suite from `30/32` to `32/32`.
+
 ## 6. Verified results
 
-Numbers below come from `BENCHMARKS.json` (generated `2026-12-31T18:56:26Z`, `Python 3.11.2`, Linux `x86_64`), `unittest`, local Docker Desktop `29.8.0`, and GitHub Actions run `53022093086` (`python 3.11.18`, `ubuntu-latest`):
+Numbers below come from `BENCHMARKS.json` (generated `2027-01-01T18:45:18Z`, `Python 3.11.2`, Linux `x86_64`), `eval/results.json`, `unittest`, local Docker Desktop `29.8.0`, and prior GitHub Actions run `#8` / `53060767896` (commit `649ca63`, `python 3.11.18`, `ubuntu-latest`):
 
-- **Unit & security tests:** `42/42` passing (`0.238 s`, `unittest discover`).
-- **Official harness (`6` samples x `2` modes = `12/12`):** all exit `0`, `0` problems, `0` warnings; peak RSS **`19.83-19.92 MB`**, **`0 MB` VRAM**.
-- **Per-method latency:** `start` median `208.64 ms` / max `231.6 ms` (limit `600,000 ms`); `suggest` median `0.27 ms` / max `0.72 ms`; `asked` median `0.22 ms` / max `1.10 ms`; `record` median `0.81 ms` / max `1.43 ms`; `notes` median `0.28 ms` / max `1.19 ms`; `report` median `2.43 ms` / max `2.58 ms`.
-- **Reproducibility & ranking:** `repro` identical (`candidate_01` `0.902 s`, `candidate_06` `0.799 s`); shared-JD `rank` on 6 reversed-order candidates `0.111 s`, order-invariant.
+- **Unit, security, eval, viewer & bonus tests:** `55/55` passing (`0.258 s`, `unittest discover`).
+- **Natural & adversarial eval suite (`eval/run_eval.py`):** `32/32` passed (`100.0%`, `0` false accepts, `0` false rejects, injection P/R `1.00`/`1.00`, refusal safety `5/5`, presentation invariance `[4, 4, 4]`).
+- **Official harness (`6` samples x `2` modes = `12/12`):** all exit `0`, `0` problems, `0` warnings; peak RSS **`20.22-20.38 MB`**, **`0 MB` VRAM**.
+- **Per-method latency:** `start` median `259.1 ms` / max `319.06 ms` (limit `600,000 ms`); `suggest` median `0.28 ms` / max `0.44 ms`; `asked` median `0.22 ms` / max `0.34 ms`; `record` median `0.88 ms` / max `1.35 ms`; `notes` median `0.31 ms` / max `0.46 ms`; `report` median `10.59 ms` / max `12.42 ms`.
+- **Reproducibility & ranking:** `repro` identical (`candidate_01` `1.003 s`, `candidate_06` `0.813 s`); shared-JD `rank` on 6 reversed-order candidates `0.114 s`, order-invariant.
 - **Synthetic personas:** `8/8` matched (`genuine_author` `[4, 4]` and `terse_author` `[4, 2]` -> `Author`; `squashed`, `shy`, `keyword_bluffer`, `readme_skimmer` -> `Inconclusive`; `injection_plus_bluff` `[0, 1, 1, 1]` and `third_party_plus_weak_recall` `[1, 1, 1, 1]` -> `Not Author`). Presentation invariance across normal, ALL CAPS, and filler/polite variants: `[4, 4, 4]` identical.
-- **Docker & CI:** Pinned image built cleanly on local Docker `29.8.0` (`26.3 s`, `312.3 MiB`), and GitHub Actions run `53022093086` passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo (`24 s` total).
+- **Docker & CI:** Pinned image built cleanly on local Docker `29.8.0` (`26.3 s`, `312.3 MiB`), and prior GitHub Actions run `#8` (`53060767896`, commit `649ca63`, `0` annotations) passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo (`26 s` total). Re-verify CI after pushing this local batch.
 
 | Candidate | Baseline (V/C/U) | Final (V/C/U) | Key generic finding |
 | --- | :---: | :---: | --- |

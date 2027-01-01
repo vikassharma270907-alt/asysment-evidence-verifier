@@ -28,13 +28,14 @@ flowchart LR
 5. **Interleaved question planner & custom `copilot` remapping:** Round-robin interleaves `understanding`, risk diagnostics (failing build, contradicted claim, third-party `LICENSE`/`package.json` mismatch, multi-author commit share), history-first diff probes (skipping dotfiles/docs), single-line mutation/counterfactual probes (`!=→==`, `<=→<`, `and→or`), `design_reasoning`, and `job_fit`. `asked()` remaps custom human interviewer questions to the referenced repo and area.
 6. **Stateless weighted `rank()` & tamper-evident digest:** Reads only `job_description` and `reports` (`Must-have = 2×`, `Nice-to-have = 1×`), ranks `Author > Inconclusive > Not Author` (with uncertainty note), uses authored-project **share** (not raw count), handles malformed reports safely, and breaks ties deterministically by `candidate_id`. Every report carries a SHA-256 `integrity.digest` over core decision fields.
 
-## Measured Results (Verified 31 Dec 2026 — Matches `BENCHMARKS.json`)
-- **Unit & security tests:** **42/42 passing** (`0.238 s`, `unittest discover`), including bidi isolate (`U+2066`), Cyrillic/fullwidth homoglyph injection, `\x1e/\x1f` commit-message forging (`git log -z`), `Co-authored-by:` trailer parsing (no double counting), dynamic/parameterized test detection, concept aliases + light stemming, multi-language mutation probes, tailored follow-ups, symlink/FIFO guard, README-copy non-contradiction, and refusal guards.
-- **Official harness (6 samples × 2 modes = `12/12`):** all exit `0`, **0 problems**, **0 run warnings**, empty-turn-1 `notes()` **0 warnings**.
-  - **Peak RSS (logged to `stderr`):** **`19.83–19.92 MB`** (`0` GPU / VRAM).
-  - **Latency (`BENCHMARKS.json`):** `start` median **`208.64 ms`** / max **`231.6 ms`** (limit `600,000 ms`); `suggest` median **`0.27 ms`** / max **`0.72 ms`** (limit `20,000 ms`); `asked` max **`1.10 ms`**; `record` max **`1.43 ms`**; `notes` max **`1.19 ms`**; `report` max **`2.58 ms`**; `ai_only` early-stopped at 6 turns.
-- **Reproducibility (`harness repro`):** `candidate_01` (`0.902 s`) and `candidate_06` (`0.799 s`) **identical**.
-- **Ranking (`harness rank`, 6 candidates, shared JD, reversed order):** **`0.111 s`**, exit `0`, **order-invariant**.
+## Measured Results (Verified 1 Jan 2027 — Matches `BENCHMARKS.json`)
+- **Unit, security, eval, viewer & bonus-sourcing tests:** **55/55 passing** (`0.258 s`, `unittest discover`), including 46 core tests (compound normalization, safe Python AST edit-effect & cross-file call edges, `MAX_FOLLOW_UPS=2`, soft-notice aggregation, `verify_report_digest()`, bidi/homoglyph injection, `git log -z`, `Co-authored-by:`, dynamic tests, symlink/FIFO guard, refusal guards), 6 offline `bonus_sourcing` tests, and 3 eval/viewer tests.
+- **Natural & adversarial eval suite (`eval/run_eval.py`):** **32/32 passed** (`100.0%`, `0` false accepts, `0` false rejects, injection precision `1.00` / recall `1.00`, refusal safety `5/5`, presentation invariance `[4, 4, 4]`).
+- **Official harness (6 samples × 2 modes = `12/12`):** all exit `0`, **0 problems**, **0 run warnings**.
+  - **Peak RSS (logged to `stderr`):** **`20.22–20.38 MB`** (`0` GPU / VRAM).
+  - **Latency (`BENCHMARKS.json`):** `start` median **`259.1 ms`** / max **`319.06 ms`** (limit `600,000 ms`); `suggest` median **`0.28 ms`** / max **`0.44 ms`** (limit `20,000 ms`); `asked` max **`0.34 ms`**; `record` max **`1.35 ms`**; `notes` max **`0.46 ms`**; `report` median **`10.59 ms`** / max **`12.42 ms`**.
+- **Reproducibility (`harness repro`):** `candidate_01` (`1.003 s`) and `candidate_06` (`0.813 s`) **identical**.
+- **Ranking (`harness rank`, 6 candidates, shared JD, reversed order):** **`0.114 s`**, exit `0`, **order-invariant**.
 - **Claim audit improvement (baseline → upgraded, `copilot` briefs):**
   - `candidate_01`: `V=4, C=0, U=3` → `V=7, C=0, U=0`
   - `candidate_02`: `V=3, C=0, U=4` → `V=7, C=0, U=0` (+ flagged `23%` / `8/34` multi-author team repo)
@@ -47,4 +48,4 @@ flowchart LR
 - Pure lexical matching can still miss heavily paraphrased answers using synonyms outside the expanded `CONCEPT_ALIASES` + `_light_stem` rules.
 - Static regex test counting detects dynamic/parameterized constructs (`subTest`, `pytest.mark.parametrize`, `@ParameterizedTest`, `it.each`, `TEST_P`, `t.Run`) and honestly marks under-counted claims `unverifiable`, but cannot predict runtime iteration counts.
 - Cannot detect a live proxy friend answering on behalf of the candidate or fresh re-commits of unattributed external code without internet access.
-- **Verified on real Docker & GitHub Actions CI:** exact pinned `Dockerfile` built cleanly on Windows Docker Desktop `29.8.0` (`BUILD_RC=0`, **`26.3 s`**, **`312.3 MiB`** / `327,429,175 B` incl. `git 1:2.47.3-0+deb13u1`). GitHub Actions run `53022093086` (`python 3.11.18`, `ubuntu-latest`, `24 s`) passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo.
+- **Verified on real Docker & GitHub Actions CI (prior commit `649ca63`):** exact pinned `Dockerfile` built cleanly on Windows Docker Desktop `29.8.0` (`BUILD_RC=0`, **`26.3 s`**, **`312.3 MiB`** / `327,429,175 B` incl. `git 1:2.47.3-0+deb13u1`). GitHub Actions run `#8` / `53060767896` (`python 3.11.18`, `ubuntu-latest`, `26 s`, `0` annotations) passed unit tests, image build, `--network none` `rank`, and non-root `USER 10001` reading a `/data:ro` git repo. Re-verify CI after pushing this local feature batch (`eval/`, `demo_viewer/`, and `bonus_sourcing/` remain excluded via `.dockerignore`).

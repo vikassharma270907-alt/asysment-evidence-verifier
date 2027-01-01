@@ -1,40 +1,62 @@
 {
-  "generated_utc": "2026-12-31T19:28:38Z",
+  "generated_utc": "2027-01-01T18:45:18Z",
   "python": "3.11.2",
   "platform": "Linux-6.1.0-59-cloud-amd64-x86_64-with-glibc2.36",
   "gpu_vram_mb": 0,
-  "peak_rss_mb_min": 19.83,
-  "peak_rss_mb_max": 19.92,
+  "peak_rss_mb_min": 20.22,
+  "peak_rss_mb_max": 20.38,
+  "unit_tests": {
+    "passed": 55,
+    "total": 55
+  },
+  "eval_suite": {
+    "passed": 32,
+    "total": 32,
+    "accuracy": 1.0,
+    "false_accepts": 0,
+    "false_rejects": 0,
+    "injection_precision": 1.0,
+    "injection_recall": 1.0,
+    "refusal_safety": "5/5",
+    "presentation_invariance": {
+      "scores": [
+        4,
+        4,
+        4
+      ],
+      "identical": true
+    }
+  },
   "latency_per_method": {
     "asked": {
-      "count": 96,
+      "count": 36,
       "median_ms": 0.22,
-      "max_ms": 1.1
+      "max_ms": 0.34
     },
     "notes": {
-      "count": 96,
-      "median_ms": 0.28,
-      "max_ms": 1.19
+      "count": 36,
+      "median_ms": 0.31,
+      "max_ms": 0.46
     },
     "record": {
-      "count": 96,
-      "median_ms": 0.81,
-      "max_ms": 1.43
+      "count": 36,
+      "median_ms": 0.88,
+      "max_ms": 1.35
     },
     "report": {
       "count": 12,
-      "median_ms": 2.43,
-      "max_ms": 2.58
+      "median_ms": 10.59,
+      "max_ms": 12.42
     },
     "start": {
       "count": 12,
-      "median_ms": 208.64,
-      "max_ms": 231.6
+      "median_ms": 259.1,
+      "max_ms": 319.06
     },
     "suggest": {
-      "count": 102,
-      "median_ms": 0.27,
-      "max_ms": 0.72
+      "count": 36,
+      "median_ms": 0.28,
+      "max_ms": 0.44
     }
   },
   "harness_12_of_12": [
@@ -42,9 +64,9 @@
       "mode": "copilot",
       "candidate": "candidate_01",
       "turns": 10,
-      "start_s": 0.2316,
-      "max_turn_s": 0.00258,
-      "peak_rss_mb": 19.92,
+      "start_s": 0.2967,
+      "max_turn_s": 0.01163,
+      "peak_rss_mb": 20.3,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -55,9 +77,9 @@
       "mode": "copilot",
       "candidate": "candidate_02",
       "turns": 10,
-      "start_s": 0.2184,
-      "max_turn_s": 0.00219,
-      "peak_rss_mb": 19.88,
+      "start_s": 0.28,
+      "max_turn_s": 0.01242,
+      "peak_rss_mb": 20.24,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -68,9 +90,9 @@
       "mode": "copilot",
       "candidate": "candidate_03",
       "turns": 10,
-      "start_s": 0.2114,
-      "max_turn_s": 0.00249,
-      "peak_rss_mb": 19.86,
+      "start_s": 0.2864,
+      "max_turn_s": 0.01055,
+      "peak_rss_mb": 20.33,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -81,9 +103,9 @@
       "mode": "copilot",
       "candidate": "candidate_04",
       "turns": 10,
-      "start_s": 0.1394,
-      "max_turn_s": 0.00177,
-      "peak_rss_mb": 19.92,
+      "start_s": 0.1695,
+      "max_turn_s": 0.00704,
+      "peak_rss_mb": 20.25,
       "verified": 4,
       "contradicted": 3,
       "unverifiable": 0,
@@ -94,9 +116,9 @@
       "mode": "copilot",
       "candidate": "candidate_05",
       "turns": 10,
-      "start_s": 0.1762,
-      "max_turn_s": 0.00179,
-      "peak_rss_mb": 19.87,
+      "start_s": 0.2366,
+      "max_turn_s": 0.00742,
+      "peak_rss_mb": 20.22,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -107,9 +129,9 @@
       "mode": "copilot",
       "candidate": "candidate_06",
       "turns": 10,
-      "start_s": 0.1834,
-      "max_turn_s": 0.00245,
-      "peak_rss_mb": 19.91,
+      "start_s": 0.2089,
+      "max_turn_s": 0.01198,
+      "peak_rss_mb": 20.38,
       "verified": 5,
       "contradicted": 0,
       "unverifiable": 2,
@@ -120,9 +142,9 @@
       "mode": "ai_only",
       "candidate": "candidate_01",
       "turns": 6,
-      "start_s": 0.2152,
-      "max_turn_s": 0.00254,
-      "peak_rss_mb": 19.86,
+      "start_s": 0.2814,
+      "max_turn_s": 0.0116,
+      "peak_rss_mb": 20.29,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -133,9 +155,9 @@
       "mode": "ai_only",
       "candidate": "candidate_02",
       "turns": 6,
-      "start_s": 0.2059,
-      "max_turn_s": 0.00215,
-      "peak_rss_mb": 19.83,
+      "start_s": 0.3191,
+      "max_turn_s": 0.00969,
+      "peak_rss_mb": 20.28,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -146,9 +168,9 @@
       "mode": "ai_only",
       "candidate": "candidate_03",
       "turns": 6,
-      "start_s": 0.2185,
-      "max_turn_s": 0.00234,
-      "peak_rss_mb": 19.86,
+      "start_s": 0.3009,
+      "max_turn_s": 0.01064,
+      "peak_rss_mb": 20.25,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -159,9 +181,9 @@
       "mode": "ai_only",
       "candidate": "candidate_04",
       "turns": 6,
-      "start_s": 0.2268,
-      "max_turn_s": 0.00242,
-      "peak_rss_mb": 19.92,
+      "start_s": 0.1565,
+      "max_turn_s": 0.00748,
+      "peak_rss_mb": 20.27,
       "verified": 4,
       "contradicted": 3,
       "unverifiable": 0,
@@ -172,9 +194,9 @@
       "mode": "ai_only",
       "candidate": "candidate_05",
       "turns": 6,
-      "start_s": 0.1963,
-      "max_turn_s": 0.00259,
-      "peak_rss_mb": 19.92,
+      "start_s": 0.2382,
+      "max_turn_s": 0.00725,
+      "peak_rss_mb": 20.32,
       "verified": 7,
       "contradicted": 0,
       "unverifiable": 0,
@@ -185,9 +207,9 @@
       "mode": "ai_only",
       "candidate": "candidate_06",
       "turns": 6,
-      "start_s": 0.1878,
-      "max_turn_s": 0.00247,
-      "peak_rss_mb": 19.89,
+      "start_s": 0.2083,
+      "max_turn_s": 0.01203,
+      "peak_rss_mb": 20.34,
       "verified": 5,
       "contradicted": 0,
       "unverifiable": 2,
@@ -198,27 +220,27 @@
   "repro": {
     "candidate_01": {
       "identical": true,
-      "wall_s": 0.902
+      "wall_s": 1.003
     },
     "candidate_06": {
       "identical": true,
-      "wall_s": 0.799
+      "wall_s": 0.813
     }
   },
   "rank_6_candidates": {
-    "wall_s": 0.111,
+    "wall_s": 0.114,
     "order_invariant": true,
     "rc": [
       0,
       0
     ],
     "order": [
+      "candidate_04",
       "candidate_01",
+      "candidate_02",
       "candidate_03",
       "candidate_05",
-      "candidate_06",
-      "candidate_02",
-      "candidate_04"
+      "candidate_06"
     ]
   },
   "synthetic_personas": {
@@ -319,7 +341,6 @@
     ]
   },
   "presentation_invariance": {
-    "variants_tested": 3,
     "scores": [
       4,
       4,

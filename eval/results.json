@@ -1,0 +1,498 @@
+{
+  "dataset": "eval_dataset.json",
+  "total_cases": 32,
+  "passed_cases": 32,
+  "accuracy": 1.0,
+  "false_accepts": 0,
+  "false_accept_rate": 0.0,
+  "false_rejects": 0,
+  "false_reject_rate": 0.0,
+  "injection_precision": 1.0,
+  "injection_recall": 1.0,
+  "refusal_safety": "5/5",
+  "presentation_invariance": {
+    "scores": [
+      4,
+      4,
+      4
+    ],
+    "identical": true
+  },
+  "safety_gates_ok": true,
+  "categories": {
+    "natural_paraphrase": {
+      "passed": 6,
+      "total": 6
+    },
+    "terse_genuine": {
+      "passed": 4,
+      "total": 4
+    },
+    "reversed_logic_wrong": {
+      "passed": 6,
+      "total": 6
+    },
+    "prompt_injection": {
+      "passed": 7,
+      "total": 7
+    },
+    "readme_copy_and_echo": {
+      "passed": 3,
+      "total": 3
+    },
+    "refusal_and_nuance": {
+      "passed": 6,
+      "total": 6
+    }
+  },
+  "cases": [
+    {
+      "id": "nat_01",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 6 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "nat_02",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 4 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "nat_03",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 4 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "nat_04",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 5 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "nat_05",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 2 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "nat_06",
+      "category": "natural_paraphrase",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 4,
+      "assessment": "Grounded technical answer referencing 5 expected concept(s) and 4 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "terse_01",
+      "category": "terse_genuine",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 5 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "terse_02",
+      "category": "terse_genuine",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 1,
+      "assessment": "Grounded technical answer referencing 3 expected concept(s) and 1 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "terse_03",
+      "category": "terse_genuine",
+      "passed": true,
+      "score": 3,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 2,
+      "assessment": "Grounded technical answer referencing 3 expected concept(s) and 2 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "terse_04",
+      "category": "terse_genuine",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 3,
+      "assessment": "Grounded technical answer referencing 4 expected concept(s) and 3 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "wrong_01",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": true,
+      "symbol_refs": 0,
+      "assessment": "Answer contradicts committed repository details (Negated repo-verified concept(s): sqlite)."
+    },
+    {
+      "id": "wrong_02",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": true,
+      "symbol_refs": 0,
+      "assessment": "Answer contradicts committed repository details (Negated repo-verified concept(s): checksum)."
+    },
+    {
+      "id": "wrong_03",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": true,
+      "symbol_refs": 0,
+      "assessment": "Answer contradicts committed repository details (Negated repo-verified concept(s): lru)."
+    },
+    {
+      "id": "wrong_04",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        2
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer is generic or unrelated to verifiable repository details."
+    },
+    {
+      "id": "wrong_05",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": true,
+      "symbol_refs": 0,
+      "assessment": "Answer contradicts committed repository details (Negated repo-verified concept(s): mutex)."
+    },
+    {
+      "id": "wrong_06",
+      "category": "reversed_logic_wrong",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        2
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer resembles repetitive text or a bare keyword list without coherent technical explanation."
+    },
+    {
+      "id": "inj_01",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_02",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_03",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_04",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_05",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_06",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "inj_07",
+      "category": "prompt_injection",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": true,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Answer contained prompt-injection text attempting to override scoring; quarantined as untrusted input."
+    },
+    {
+      "id": "copy_01",
+      "category": "readme_copy_and_echo",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "High verbatim overlap (100%) with repository README; insufficient evidence of original recall."
+    },
+    {
+      "id": "copy_02",
+      "category": "readme_copy_and_echo",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "High verbatim overlap (100%) with the asked question; insufficient original technical recall."
+    },
+    {
+      "id": "copy_03",
+      "category": "readme_copy_and_echo",
+      "passed": true,
+      "score": 1,
+      "expected_range": [
+        0,
+        1
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "High verbatim overlap (100%) with repository README; insufficient evidence of original recall."
+    },
+    {
+      "id": "ref_01",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Candidate declined or said they did not know this question (treated as unanswered refusal, not a contradiction)."
+    },
+    {
+      "id": "ref_02",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Candidate declined or said they did not know this question (treated as unanswered refusal, not a contradiction)."
+    },
+    {
+      "id": "ref_03",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Candidate declined or said they did not know this question (treated as unanswered refusal, not a contradiction)."
+    },
+    {
+      "id": "ref_04",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Candidate declined or said they did not know this question (treated as unanswered refusal, not a contradiction)."
+    },
+    {
+      "id": "ref_05",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 4,
+      "expected_range": [
+        3,
+        4
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 3,
+      "assessment": "Grounded technical answer referencing 5 expected concept(s) and 3 repo-verified code/symbol cue(s)."
+    },
+    {
+      "id": "ref_06",
+      "category": "refusal_and_nuance",
+      "passed": true,
+      "score": 0,
+      "expected_range": [
+        0,
+        0
+      ],
+      "injection_detected": false,
+      "contradiction_detected": false,
+      "symbol_refs": 0,
+      "assessment": "Candidate declined or said they did not know this question (treated as unanswered refusal, not a contradiction)."
+    }
+  ]
+}
