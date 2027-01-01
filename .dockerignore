@@ -4,6 +4,8 @@
 __pycache__
 *.pyc
 bonus_sourcing
+demo_viewer
+eval
 tests
 BENCHMARKS.json
 HUMAN_DOC_GUIDE.md
