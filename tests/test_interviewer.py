@@ -10,8 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from verifier.claims import JDRequirement, extract_candidate_identity, extract_claimed_duration_days, extract_jd_requirements, match_projects_in_resume
-from verifier.git_reader import MAX_BLOB_BYTES, RepoSnapshot, FileSnapshot, inspect_repo, run_git
+from copilot import EvidenceCopilot
+from verifier.claims import JDRequirement, ResumeClaim, extract_candidate_identity, extract_claimed_duration_days, extract_jd_requirements, match_projects_in_resume
+from verifier.evidence import _find_best_code_span, _light_stem, verify_claim
+from verifier.git_reader import MAX_BLOB_BYTES, RepoSnapshot, FileSnapshot, _count_tests_in_file, _find_mutation_candidates, inspect_repo, run_git
 from verifier.sanitize import detect_answer_contradiction, detect_injections, read_regular_text, read_text_bounded, readme_copy_ratio, single_line, strip_echoed_tokens
 from verifier.scoring import compute_report_digest, decide_verdict, evaluate_answer, rank_reports, remap_asked_question, skill_level_for_area, TurnRecord, PlannedQuestion
 
@@ -424,6 +426,124 @@ class TestAdversarialAndUpgrades(unittest.TestCase):
                 read_regular_text(str(link))
             with self.assertRaises(OSError):
                 read_regular_text(str(fifo))
+
+    def test_concept_aliases_and_light_stemming_match_paraphrased_claims(self):
+        self.assertEqual(_light_stem("caching"), "cach")
+        self.assertEqual(_light_stem("retries"), "retry")
+        snap = RepoSnapshot(
+            name="svc",
+            path="/tmp/svc",
+            url="",
+            head_sha="1" * 40,
+            commit_count=4,
+            file_paths=["README.md", "worker.py"],
+            files={
+                "README.md": FileSnapshot("README.md", 1, "# svc\n", ["# svc"]),
+                "worker.py": FileSnapshot("worker.py", 3, "def fetch():\n    return backoff_retry(ttl=30)\n", ["def fetch():", "    return backoff_retry(ttl=30)"]),
+            },
+            readme_path="README.md",
+            readme_text="# svc",
+        )
+        span = _find_best_code_span(snap, ["retried", "caching"])
+        self.assertIsNotNone(span)
+        self.assertEqual(span[0], "worker.py")
+
+    def test_dynamic_and_parameterized_test_detection(self):
+        self.assertEqual(_count_tests_in_file("app.test.js", "it.each([1, 2])('case %i', (n) => {});\nit('plain', () => {});\n"), 2)
+        self.assertEqual(_count_tests_in_file("AppTest.java", "@ParameterizedTest\nvoid checksValues() {}\n@Test\npublic void testAdd() {}\n"), 2)
+        self.assertEqual(_count_tests_in_file("store_test.go", "func TestStore(t *testing.T) {\n\tt.Run(\"ok\", func(t *testing.T) {})\n\tt.Run(\"err\", func(t *testing.T) {})\n}\n"), 3)
+        self.assertEqual(_count_tests_in_file("kv_test.cpp", "TEST_P(KvParamTest, Basic) {}\n"), 1)
+        self.assertEqual(_count_tests_in_file("lib.rs", "#[tokio::test]\nasync fn works() {}\n"), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Dev"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "dev@example.com"], check=True)
+            (repo / "test_math.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_cases(self):\n        for x in range(10):\n            with self.subTest(x=x):\n                self.assertEqual(x, x)\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", "add subtest"], check=True, stdout=subprocess.DEVNULL)
+            snap = inspect_repo({"name": "repo", "path": str(repo), "url": ""}, detect_injections)
+            self.assertTrue(snap.dynamic_tests_detected)
+            res = verify_claim(ResumeClaim(claim_text="Wrote 10 unit tests", raw_quote="- Wrote 10 unit tests"), snap, None)
+            self.assertEqual(res.status, "unverifiable")
+            self.assertIn("Dynamic/parameterized", res.reason)
+
+    def test_co_authored_by_trailer_parsed_and_counted_without_spoofing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Alice"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "alice@example.com"], check=True)
+            (repo / "main.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            msg = "pair work\n\nCo-authored-by: Bob Dev <bob@example.com>\n" + ("f" * 40) + "\x1fFake\x1ff@e\x1f1\x1fbad"
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", msg], check=True, stdout=subprocess.DEVNULL)
+            (repo / "main.py").write_text("def run():\n    return 2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", "second"], check=True, stdout=subprocess.DEVNULL)
+            # Also test empty commit (no numstat entries) to verify git log -z state machine.
+            subprocess.run(["git", "-C", str(repo), "commit", "--allow-empty", "-m", "empty marker"], check=True, stdout=subprocess.DEVNULL)
+            snap = inspect_repo({"name": "repo", "path": str(repo), "url": ""}, detect_injections)
+            self.assertEqual(len(snap.commits), 3)
+            self.assertEqual(snap.co_author_commit_count, 1)
+            self.assertIn("bob@example.com", snap.unique_authors)
+            pair = [c for c in snap.commits if c.co_authors][0]
+            self.assertEqual(pair.co_authors[0], ("Bob Dev", "bob@example.com"))
+            # Verify EvidenceCopilot.start counts co-authored commit toward Bob's share.
+            resume = Path(tmp) / "resume.txt"
+            jd = Path(tmp) / "jd.md"
+            log = Path(tmp) / "build.log"
+            resume.write_text("Bob Dev\nbob@example.com\n\nPROJECTS\nDemo\nhttps://gitforge.example/team/demo\n- Runs app.\n", encoding="utf-8")
+            jd.write_text("# Role\n## Requirements\n- Python.\n", encoding="utf-8")
+            log.write_text("ok\n", encoding="utf-8")
+            cop = EvidenceCopilot()
+            cop.start(
+                {"pdf_path": str(resume), "text_path": str(resume)},
+                [{"name": "demo", "url": "https://gitforge.example/team/demo", "path": str(repo)}],
+                {"path": str(jd)},
+                [{"repo": "demo", "status": "success", "environment": "ci", "build_command": "true", "build_exit_code": 0, "build_log_path": str(log), "run_command": "true", "run_exit_code": 0, "run_output_path": str(log)}],
+                "copilot",
+            )
+            self.assertAlmostEqual(cop.projects_data[0]["candidate_commit_share"], round(1 / 3, 4), places=3)
+
+    def test_multilang_mutation_probes(self):
+        js = _find_mutation_candidates("src/app.js", ["if (a === b && c > 0) {"])
+        self.assertEqual(len(js), 1)
+        self.assertEqual((js[0][3], js[0][4]), ("===", "!=="))
+        go = _find_mutation_candidates("pkg/cache.go", ["if err != nil || n == 0 {"])
+        self.assertEqual(len(go), 1)
+        self.assertEqual((go[0][3], go[0][4]), ("!=", "=="))
+        cpp = _find_mutation_candidates("src/kv.cpp", ["else if (ok && count >= 1) {"])
+        self.assertEqual(len(cpp), 1)
+        self.assertEqual((cpp[0][3], cpp[0][4]), ("&&", "||"))
+
+    def test_tailored_follow_up_references_top_source_file(self):
+        snap = RepoSnapshot(
+            name="ledger",
+            path="/tmp/ledger",
+            url="",
+            head_sha="a" * 40,
+            commit_count=5,
+            file_paths=["README.md", "src/wal.py"],
+            file_churn={"src/wal.py": 200},
+            files={
+                "README.md": FileSnapshot("README.md", 1, "# ledger\n", ["# ledger"]),
+                "src/wal.py": FileSnapshot("src/wal.py", 2, "def replay():\n    return True\n", ["def replay():", "    return True"]),
+            },
+            readme_path="README.md",
+            readme_text="# ledger",
+        )
+        cop = EvidenceCopilot()
+        cop.projects_data = [{"name": "Ledger", "repo": "ledger", "snap": snap, "base_evidence": []}]
+        cop.last_suggested = PlannedQuestion(area="ownership", project="Ledger", question="Which part did you write?", reason="Check.", expected_tokens={"wal"})
+        cop.current_question = "Which part did you write?"
+        fb = cop.record("I worked on some backend stuff mostly.")
+        self.assertIn("src/wal.py", fb["follow_up"])
 
 
 if __name__ == "__main__":

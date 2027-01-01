@@ -89,12 +89,15 @@ class EvidenceCopilot:
             build_exit = build.get("build_exit_code") if build else None
             build_ev, build_quote = build_quote_evidence(build)
 
-            # Compute candidate's share of commits on main (generic identity match).
-            matching_commits = sum(
-                cnt for author_key, cnt in snap.author_commit_counts.items()
-                if candidate_matches_author(author_key, identity_hints)
-            )
-            total_listed_commits = sum(snap.author_commit_counts.values())
+            # Compute candidate's share of commits on main (including Co-authored-by trailers; no double counting).
+            matching_commits = 0
+            for c in snap.commits:
+                primary_key = f"{c.author_name} <{c.author_email}>".strip() if (c.author_name or c.author_email) else ""
+                if candidate_matches_author(primary_key, identity_hints) or any(
+                    candidate_matches_author(f"{cn} <{ce}>", identity_hints) for cn, ce in c.co_authors
+                ):
+                    matching_commits += 1
+            total_listed_commits = len(snap.commits)
             candidate_commit_share: Optional[float] = (
                 round(matching_commits / float(total_listed_commits), 4)
                 if total_listed_commits > 0 and identity_hints else None
@@ -165,6 +168,14 @@ class EvidenceCopilot:
                     "text": (
                         f"Duration mismatch warning: resume mentions ~{claimed_days} day(s) of work, "
                         f"while main has {snap.commit_count} commit(s) spanning {snap.history_span_days:.2f} day(s) (could be squashed; ask first)."
+                    ),
+                    "evidence": [{"type": "commit", "repo": snap.name, "commit": snap.head_sha}],
+                })
+            if snap.co_author_commit_count > 0:
+                statements.append({
+                    "text": (
+                        f"Co-authored-by trailer(s) found on {snap.co_author_commit_count} commit(s) "
+                        f"and counted toward candidate commit share without double counting."
                     ),
                     "evidence": [{"type": "commit", "repo": snap.name, "commit": snap.head_sha}],
                 })
@@ -365,7 +376,23 @@ class EvidenceCopilot:
         elif rec.score == 0:
             feedback["follow_up"] = "No problem — feel free to walk through any single part of your repository you remember best."
         elif rec.score <= 2 and turn_num < QUESTION_LIMIT:
-            feedback["follow_up"] = "Can you name the exact function, file, or trade-off behind your answer?"
+            top_file = ""
+            if proj_snap is not None:
+                src_only = [
+                    p for p in proj_snap.file_paths
+                    if p != proj_snap.readme_path and not p.lower().endswith(".md")
+                ]
+                if src_only:
+                    src_only.sort(key=lambda p: (-proj_snap.file_churn.get(p, 0), len(p), p))
+                    top_file = src_only[0]
+            if rec.area == "design_reasoning":
+                feedback["follow_up"] = f"What specific alternative did you reject in {rec.project or 'this project'}, and what fails first at 10x input?"
+            elif rec.area == "ownership" and top_file:
+                feedback["follow_up"] = f"Which specific function or commit change in {top_file} did you personally write and verify?"
+            elif top_file:
+                feedback["follow_up"] = f"Walk through one concrete function or edge case in {top_file} that supports your answer."
+            else:
+                feedback["follow_up"] = "Can you name the exact function, file, or trade-off behind your answer?"
 
         if rec.quote:
             feedback["evidence"] = [{"type": "answer", "turn": turn_num, "quote": rec.quote}]
