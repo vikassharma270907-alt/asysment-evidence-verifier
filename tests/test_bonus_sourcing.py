@@ -87,6 +87,40 @@ class TestBonusSourcingIsolated(unittest.TestCase):
             finally:
                 source.fetch_live_profiles = orig
 
+    def test_markdown_min_score_breakdown_and_dry_run_queries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jd = Path(tmp) / "jd.md"
+            jd.write_text(
+                "# Backend Intern\n"
+                "## Must Have\n"
+                "- Python and SQLite experience\n"
+                "- Suite using pytest\n"
+                "## Nice to Have\n"
+                "- Docker container builds\n",
+                encoding="utf-8",
+            )
+            dry_out = io.StringIO()
+            with redirect_stdout(dry_out):
+                rc_dry = source.main(["--jd", str(jd), "--dry-run-queries"])
+            self.assertEqual(rc_dry, 0)
+            dry_data = json.loads(dry_out.getvalue())
+            self.assertEqual(dry_data["status"], "dry_run")
+            self.assertGreaterEqual(len(dry_data["queries"]), 1)
+
+            md_out = io.StringIO()
+            with redirect_stdout(md_out):
+                rc_md = source.main([
+                    "--jd", str(jd),
+                    "--offline-fixture", str(ROOT / "bonus_sourcing/sample_fixture.json"),
+                    "--min-score", "80",
+                    "--format", "markdown",
+                ])
+            self.assertEqual(rc_md, 0)
+            md_txt = md_out.getvalue()
+            self.assertIn("# Candidate Sourcing Report", md_txt)
+            self.assertIn("100.0%", md_txt)
+            self.assertIn("Must ", md_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

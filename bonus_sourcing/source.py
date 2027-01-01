@@ -41,11 +41,13 @@ KNOWN_TECH_KEYWORDS = frozenset({
     "rust", "c#", "sql", "sqlite", "postgres", "postgresql", "mysql", "redis",
     "mongodb", "docker", "kubernetes", "k8s", "linux", "git", "ci/cd", "grpc",
     "rest", "graphql", "fastapi", "flask", "django", "react", "nextjs", "next.js",
-    "node", "nodejs", "pytorch", "tensorflow", "cuda", "triton", "llm", "rag",
+    "node", "nodejs", "node.js", "pytorch", "tensorflow", "cuda", "triton", "llm", "rag",
     "compiler", "systems", "distributed", "networking", "tcp", "udp", "websocket",
     "security", "cryptography", "unittest", "pytest", "junit", "jest", "testing",
     "asyncio", "concurrency", "multithreading", "caching", "indexing", "wal",
     "parser", "lexer", "cli", "api", "backend", "frontend", "database", "ml",
+    "tailwindcss", "tailwind", "opentelemetry", "prometheus", "grafana", "terraform",
+    "sqlite3", "rate-limit", "write-ahead", "append-only", "benchmark",
 })
 
 VAGUE_PHRASES_RE = re.compile(
@@ -252,6 +254,7 @@ def score_candidates(
     denylist: Set[str],
     redact: bool,
     max_candidates: int,
+    min_score: float = 0.0,
 ) -> List[Dict]:
     """Verify public repos against extracted JD requirements (Must=2x, Nice=1x)."""
     results: List[Dict] = []
@@ -267,14 +270,24 @@ def score_candidates(
         ]
         weighted_hits = 0.0
         weighted_total = 0.0
+        must_matched = 0
+        must_total = 0
+        nice_matched = 0
+        nice_total = 0
         req_evidence: List[Dict] = []
+        missing_reqs: List[str] = []
 
         for req in requirements:
-            w = 2.0 if req["priority"] == "must_have" else 1.0
+            is_must = (req["priority"] == "must_have")
+            w = 2.0 if is_must else 1.0
             kws = set(req.get("keywords") or [])
             if not kws:
                 continue
             weighted_total += w
+            if is_must:
+                must_total += 1
+            else:
+                nice_total += 1
             matched_repo = None
             matched_kws: List[str] = []
             for r in repos:
@@ -292,28 +305,78 @@ def score_candidates(
             if matched_repo and matched_kws:
                 frac = len(matched_kws) / float(len(kws))
                 weighted_hits += w * frac
+                if is_must:
+                    must_matched += 1
+                else:
+                    nice_matched += 1
                 req_evidence.append({
                     "requirement": req["requirement"],
                     "priority": req["priority"],
                     "repo": str(matched_repo.get("name", "")),
                     "url": str(matched_repo.get("url", "")),
                     "matched_keywords": matched_kws,
+                    "coverage": round(frac, 2),
                 })
+            else:
+                missing_reqs.append(req["requirement"])
 
         score = round((weighted_hits / weighted_total) * 100.0, 1) if weighted_total > 0 else 0.0
+        if score < min_score:
+            continue
         shown_id = _redact_login(login) if redact else login
         shown_url = "redacted" if redact else str(prof.get("profile_url") or f"https://github.com/{login}")
+        explanation = (
+            f"Matched {must_matched}/{must_total} must-have and {nice_matched}/{nice_total} nice-to-have "
+            f"requirements across {len(repos)} non-fork repo(s)."
+        )
+        if missing_reqs:
+            explanation += f" Missing evidence for {len(missing_reqs)} requirement(s)."
         results.append({
             "candidate": shown_id,
             "profile_url": shown_url,
             "score_pct": score,
             "non_fork_repos_checked": len(repos),
+            "score_breakdown": {
+                "must_have_matched": must_matched,
+                "must_have_total": must_total,
+                "nice_to_have_matched": nice_matched,
+                "nice_to_have_total": nice_total,
+                "missing_requirements": missing_reqs,
+            },
+            "explanation": explanation,
             "matched_requirements": req_evidence,
+            "verify_hint": "python3 -m harness run --docker-image submission --candidate <cloned_bundle_dir>",
             "caveat": "Public metadata signal only; run the offline Track 3 interviewer on cloned repos before making authorship claims.",
         })
 
     results.sort(key=lambda r: (-r["score_pct"], -len(r["matched_requirements"]), r["candidate"]))
     return results[:max_candidates]
+
+
+def format_markdown(payload: Dict) -> str:
+    """Render sourcing output as a compact, readable Markdown report."""
+    lines = [
+        "# Candidate Sourcing Report",
+        "",
+        f"- **Mode:** `{payload.get('mode')}`",
+        f"- **Isolated from Docker:** `{payload.get('isolated_from_docker')}`",
+        f"- **Requirements parsed:** {len(payload.get('requirements') or [])}",
+        f"- **Queries:** {', '.join(f'`{q}`' for q in (payload.get('queries') or [])) or 'none'}",
+        "",
+        "| Rank | Candidate | Score | Breakdown | Missing |",
+        "| :---: | --- | :---: | --- | --- |",
+    ]
+    for idx, c in enumerate(payload.get("candidates") or [], 1):
+        bd = c.get("score_breakdown") or {}
+        bd_str = f"Must {bd.get('must_have_matched', 0)}/{bd.get('must_have_total', 0)}, Nice {bd.get('nice_to_have_matched', 0)}/{bd.get('nice_to_have_total', 0)}"
+        miss = ", ".join((bd.get("missing_requirements") or [])[:2]) or "None"
+        lines.append(f"| {idx} | `{c['candidate']}` | **{c['score_pct']}%** | {bd_str} | {miss} |")
+    lines.extend([
+        "",
+        "> Public metadata signal only. Verify authorship offline with Track 3 (`--network none`).",
+        "",
+    ])
+    return "\n".join(lines)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -322,13 +385,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--offline-fixture", help="JSON file containing candidate profiles/repos (no network)")
     mode.add_argument("--live", action="store_true", help="Query public GitHub REST API (explicit network opt-in)")
+    mode.add_argument("--dry-run-queries", action="store_true", help="Parse JD and print generated search queries without sourcing")
     ap.add_argument("--denylist", help="Optional newline-delimited GitHub usernames to exclude")
     ap.add_argument("--redact", action="store_true", help="Hash GitHub logins and omit profile URLs in output")
+    ap.add_argument("--min-score", type=float, default=0.0, help="Filter out candidates below this percentage (0..100)")
+    ap.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format (default: json)")
     ap.add_argument("--max-candidates", type=int, default=5, help="Maximum candidates to return (1..20)")
-    ap.add_argument("--out", help="Optional output JSON file (default: stdout)")
+    ap.add_argument("--out", help="Optional output file (default: stdout)")
     args = ap.parse_args(argv)
 
     max_c = max(1, min(20, args.max_candidates))
+    min_score = max(0.0, min(100.0, args.min_score))
     try:
         jd_text = _read_regular_text(args.jd)
         denylist = _load_denylist(args.denylist)
@@ -342,6 +409,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
 
     queries = build_search_queries(reqs, tech_kws)
+    if args.dry_run_queries:
+        payload = {
+            "status": "dry_run",
+            "mode": "dry_run_queries",
+            "isolated_from_docker": True,
+            "requirements": reqs,
+            "queries": queries,
+            "candidates": [],
+        }
+        text = format_markdown(payload) if args.format == "markdown" else json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        else:
+            sys.stdout.write(text)
+        return 0
+
     try:
         if args.offline_fixture:
             fixture = json.loads(_read_regular_text(args.offline_fixture))
@@ -357,7 +441,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"status": "error", "reason": str(exc)}), file=sys.stderr)
         return 1
 
-    ranked = score_candidates(profiles, reqs, denylist, redact=args.redact, max_candidates=max_c)
+    ranked = score_candidates(profiles, reqs, denylist, redact=args.redact, max_candidates=max_c, min_score=min_score)
     payload = {
         "status": "ok",
         "mode": source_mode,
@@ -366,7 +450,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "queries": queries,
         "candidates": ranked,
     }
-    text = json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
+    text = format_markdown(payload) if args.format == "markdown" else json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text)
