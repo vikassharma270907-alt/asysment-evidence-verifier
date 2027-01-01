@@ -6,13 +6,14 @@ Defenses:
 - Reads committed blobs exclusively from `main` via `git cat-file blob`.
 """
 
+import ast
 import os
 import re
 import selectors
 import subprocess
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 MAX_BLOB_BYTES = 262_144  # 256 KiB cap per source file read
 MAX_GIT_STDOUT_BYTES = 4 * 1024 * 1024  # 4 MiB cap for ls-tree/log output
@@ -178,6 +179,9 @@ class RepoSnapshot:
     credits_present: bool = False
     mutation_probes: List[Tuple[str, int, str, str, str]] = field(default_factory=list)
     source_symbols: set = field(default_factory=set)
+    ast_defs: Dict[str, Tuple[str, int]] = field(default_factory=dict)
+    cross_file_calls: Dict[str, List[str]] = field(default_factory=dict)
+    ast_edit_hints: Dict[Tuple[str, int], str] = field(default_factory=dict)
 
     @property
     def is_single_bulk_commit(self) -> bool:
@@ -421,6 +425,77 @@ def _extract_attributions(path: str, lines: List[str]) -> List[Tuple[str, int, s
     return out
 
 
+_AST_OP_EFFECTS = {
+    ast.LtE: ("<=", "<", "excludes the exact equality boundary"),
+    ast.GtE: (">=", ">", "excludes the exact equality boundary"),
+    ast.Lt: ("<", "<=", "includes the exact boundary value (possible off-by-one)"),
+    ast.Gt: (">", ">=", "includes the exact boundary value (possible off-by-one)"),
+    ast.Eq: ("==", "!=", "inverts the equality branch"),
+    ast.NotEq: ("!=", "==", "inverts the inequality guard"),
+    ast.And: ("and", "or", "relaxes the guard so either condition alone passes"),
+    ast.Or: ("or", "and", "tightens the guard so both conditions must hold"),
+}
+
+
+def _extract_python_ast_info(
+    path: str,
+    text: str,
+    lines: List[str],
+) -> Tuple[Dict[str, Tuple[str, int]], List[Tuple[str, str]], List[Tuple[str, int, str, str, str]], Dict[Tuple[str, int], str]]:
+    """Safely parse Python AST without executing code.
+
+    Returns (defs, calls, edit_effect_probes, edit_hints).
+    """
+    defs: Dict[str, Tuple[str, int]] = {}
+    calls: List[Tuple[str, str]] = []  # (caller_fn_or_module, callee_name)
+    probes: List[Tuple[str, int, str, str, str]] = []
+    hints: Dict[Tuple[str, int], str] = {}
+    if not path.lower().endswith(".py") or _is_test_path(path) or len(text) > MAX_BLOB_BYTES:
+        return defs, calls, probes, hints
+    try:
+        tree = ast.parse(text, filename=path)
+    except (SyntaxError, ValueError, RecursionError):
+        return defs, calls, probes, hints
+
+    def _visit(node: ast.AST, scope: str) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            name_low = node.name.lower()
+            if len(name_low) >= 3 and not name_low.startswith("__"):
+                defs.setdefault(name_low, (path, node.lineno))
+            new_scope = node.name
+            for child in ast.iter_child_nodes(node):
+                _visit(child, new_scope)
+            return
+        if isinstance(node, ast.Call):
+            callee = ""
+            if isinstance(node.func, ast.Name):
+                callee = node.func.id.lower()
+            elif isinstance(node.func, ast.Attribute):
+                callee = node.func.attr.lower()
+            if callee and len(callee) >= 3 and not callee.startswith("__"):
+                calls.append((scope, callee))
+        if isinstance(node, (ast.If, ast.While)) and len(probes) < 2:
+            test = node.test
+            lineno = getattr(node, "lineno", 0)
+            if 1 <= lineno <= len(lines):
+                line_txt = lines[lineno - 1].strip()
+                op_info = None
+                if isinstance(test, ast.Compare) and len(test.ops) == 1:
+                    op_info = _AST_OP_EFFECTS.get(type(test.ops[0]))
+                elif isinstance(test, ast.BoolOp):
+                    op_info = _AST_OP_EFFECTS.get(type(test.op))
+                if op_info and line_txt and len(line_txt) <= 120:
+                    op_s, flip_s, effect = op_info
+                    probes.append((path, lineno, line_txt, op_s, flip_s))
+                    loc_label = f"inside `{scope}()`" if scope != "<module>" else "at module level"
+                    hints[(path, lineno)] = f"Flipping `{op_s}` to `{flip_s}` {loc_label} {effect}."
+        for child in ast.iter_child_nodes(node):
+            _visit(child, scope)
+
+    _visit(tree, "<module>")
+    return defs, calls, probes, hints
+
+
 def _find_mutation_candidates(path: str, lines: List[str]) -> List[Tuple[str, int, str, str, str]]:
     """Find clean single-line boundary/logic operators suitable for counterfactual probes."""
     flips = {
@@ -577,6 +652,7 @@ def inspect_repo(
 
     scanned = 0
     seen_holders = set()
+    raw_calls: List[Tuple[str, str, str]] = []  # (src_path, scope, callee)
     for p in prioritized:
         if scanned >= MAX_FILES_SCANNED:
             break
@@ -617,8 +693,24 @@ def inspect_repo(
             for tok in IDENT_TOKEN_RE.findall(text):
                 if "_" in tok or (any(c.isupper() for c in tok[1:]) and any(c.islower() for c in tok)):
                     snap.source_symbols.add(tok.lower())
+            if p.lower().endswith(".py") and not _is_test_path(p):
+                py_defs, py_calls, py_probes, py_hints = _extract_python_ast_info(p, text, lines)
+                for dname, loc in py_defs.items():
+                    snap.ast_defs.setdefault(dname, loc)
+                    snap.source_symbols.add(dname)
+                for sc, cal in py_calls:
+                    raw_calls.append((p, sc, cal))
+                if py_probes and len(snap.mutation_probes) < 6:
+                    snap.mutation_probes.extend(py_probes[:2])
+                    snap.ast_edit_hints.update(py_hints)
             if len(snap.mutation_probes) < 6:
-                snap.mutation_probes.extend(_find_mutation_candidates(p, lines))
+                existing_keys = {(mp[0], mp[1]) for mp in snap.mutation_probes}
+                for cand in _find_mutation_candidates(p, lines):
+                    if (cand[0], cand[1]) not in existing_keys:
+                        snap.mutation_probes.append(cand)
+                        existing_keys.add((cand[0], cand[1]))
+                        if len(snap.mutation_probes) >= 6:
+                            break
 
         for path_hit, line_no, holder in _extract_attributions(p, lines):
             key = (holder.lower(), path_hit)
@@ -638,5 +730,14 @@ def inspect_repo(
                 if injection_detector(ln):
                     snap.injection_locations.append((p, idx, ln.strip()[:120]))
                     break
+
+    # Resolve cross-file call edges (caller file -> callee definitions in other files).
+    for src_path, _scope, callee in raw_calls:
+        target = snap.ast_defs.get(callee)
+        if target is not None and target[0] != src_path:
+            targets = snap.cross_file_calls.setdefault(src_path, [])
+            edge = f"{callee} ({target[0]}:{target[1]})"
+            if edge not in targets and len(targets) < 6:
+                targets.append(edge)
 
     return snap
