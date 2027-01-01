@@ -1,0 +1,58 @@
+{
+  "profiles": [
+    {
+      "login": "strong-py-dev",
+      "profile_url": "https://github.com/example/strong-py-dev",
+      "repos": [
+        {
+          "name": "wal-sqlite-engine",
+          "url": "https://github.com/example/wal-sqlite-engine",
+          "description": "Python SQLite append-only WAL store with pytest suite and Docker build",
+          "language": "Python",
+          "topics": ["python", "sqlite", "wal", "docker", "pytest"],
+          "fork": false,
+          "archived": false
+        },
+        {
+          "name": "forked-demo",
+          "url": "https://github.com/example/forked-demo",
+          "description": "Kubernetes Redis mirror",
+          "language": "Go",
+          "topics": ["kubernetes", "redis"],
+          "fork": true,
+          "archived": false
+        }
+      ]
+    },
+    {
+      "login": "partial-js-dev",
+      "profile_url": "https://github.com/example/partial-js-dev",
+      "repos": [
+        {
+          "name": "notes-ui",
+          "url": "https://github.com/example/notes-ui",
+          "description": "React frontend for markdown notes",
+          "language": "TypeScript",
+          "topics": ["react", "typescript"],
+          "fork": false,
+          "archived": false
+        }
+      ]
+    },
+    {
+      "login": "blocked-user",
+      "profile_url": "https://github.com/example/blocked-user",
+      "repos": [
+        {
+          "name": "python-docker-sql",
+          "url": "https://github.com/example/python-docker-sql",
+          "description": "Python SQLite Docker",
+          "language": "Python",
+          "topics": ["python", "sqlite", "docker"],
+          "fork": false,
+          "archived": false
+        }
+      ]
+    }
+  ]
+}

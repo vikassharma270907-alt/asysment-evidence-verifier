@@ -1,0 +1,10 @@
+# Keep the offline Track 3 Docker image strictly isolated from bonus sourcing, tests, and docs.
+.git
+.github
+__pycache__
+*.pyc
+bonus_sourcing
+tests
+BENCHMARKS.json
+HUMAN_DOC_GUIDE.md
+*.md
